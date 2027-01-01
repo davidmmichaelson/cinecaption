@@ -1,0 +1,3571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>CineCaption — Live Movie Subtitles</title>
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #000000;
+      --surface: #111216;
+      --surface-2: #1b1d24;
+      --border: #2b2e3a;
+      --text: #f7f8fa;
+      --text-dim: #a1a7b8;
+      --caption-text: #ffffff;
+      --caption-interim: #b5bfd4;
+      --caption-noun: #7dd3fc;
+      --caption-cue: #fcd34d;
+      --accent: #38bdf8;
+      --accent-fg: #03131d;
+      --danger: #f87171;
+      --danger-fg: #2b0606;
+      --ok: #4ade80;
+      --warn: #fbbf24;
+      --focus: #38bdf8;
+      --caption-size: 26px;
+      --caption-lh: 1.42;
+      --dimmer: 1;
+      --target-size: 36px;
+      --radius: 14px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-caption: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      accent-color: var(--accent);
+    }
+
+    @media (pointer: coarse) {
+      :root { --target-size: 44px; }
+    }
+
+    :root[data-theme="yellow"] {
+      color-scheme: dark;
+      --bg: #000000;
+      --surface: #0f0f0f;
+      --surface-2: #1b1b1b;
+      --border: #2f2f2f;
+      --text: #f5f5f5;
+      --text-dim: #a8a8a8;
+      --caption-text: #ffe600;
+      --caption-interim: #c9b936;
+      --caption-noun: #ffffff;
+      --caption-cue: #7dd3fc;
+      --accent: #ffe600;
+      --accent-fg: #000000;
+      --focus: #ffe600;
+    }
+
+    :root[data-theme="amber"] {
+      color-scheme: dark;
+      --bg: #000000;
+      --surface: #0d0a06;
+      --surface-2: #1a130b;
+      --border: #332414;
+      --text: #f3c68a;
+      --text-dim: #a68052;
+      --caption-text: #ffb347;
+      --caption-interim: #b87c2c;
+      --caption-noun: #ffe0a3;
+      --caption-cue: #f59e0b;
+      --accent: #ffb347;
+      --accent-fg: #140b00;
+      --focus: #ffb347;
+    }
+
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #eef2f6;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --text-dim: #475569;
+      --caption-text: #020617;
+      --caption-interim: #475569;
+      --caption-noun: #0369a1;
+      --caption-cue: #92400e;
+      --accent: #0284c7;
+      --accent-fg: #ffffff;
+      --danger: #dc2626;
+      --danger-fg: #ffffff;
+      --ok: #15803d;
+      --warn: #b45309;
+      --focus: #0284c7;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    html {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-text-size-adjust: 100%;
+      overflow-wrap: break-word;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 640px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      overflow-wrap: break-word;
+    }
+
+    /* Full-viewport locked shell ONLY when opened standalone (not inside an auto-sized preview iframe) */
+    html.is-standalone,
+    html.is-standalone body {
+      height: 100%;
+      height: 100dvh;
+      max-height: 100dvh;
+      overflow: hidden;
+    }
+
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    :where(button, select, input, textarea, a, [tabindex]):focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    :where(button, select, input:not([type="checkbox"], [type="radio"], [type="range"])) {
+      min-block-size: var(--target-size);
+      font: inherit;
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      min-inline-size: var(--target-size);
+      padding: 0.5rem 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-2);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease;
+    }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.48; cursor: not-allowed; transform: none; }
+
+    button.primary {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: transparent;
+    }
+    button.danger {
+      background: var(--danger);
+      color: var(--danger-fg);
+      border-color: transparent;
+    }
+    button.ghost {
+      background: transparent;
+      border-color: transparent;
+    }
+    button.icon-btn {
+      padding: 0.45rem;
+      border-radius: 11px;
+    }
+
+    h1, h2, h3 { text-wrap: balance; margin: 0; }
+    p, li { text-wrap: pretty; }
+
+    /* Dimmer affects rendered brightness for dark movie theaters */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      opacity: var(--dimmer);
+      transition: opacity 0.15s ease;
+    }
+
+    /* Header */
+    .topbar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: max(0.55rem, env(safe-area-inset-top, 0px))
+               max(0.75rem, env(safe-area-inset-right, 0px))
+               0.55rem
+               max(0.75rem, env(safe-area-inset-left, 0px));
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      transition: transform 0.2s ease, opacity 0.2s ease;
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-inline-size: 0;
+      flex: 1 1 auto;
+    }
+
+    .brand-title {
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--text-dim);
+      flex: 0 0 auto;
+    }
+    .status-dot[data-state="live"] {
+      background: var(--ok);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 24%, transparent);
+      animation: pulse 1.8s infinite ease-in-out;
+    }
+    .status-dot[data-state="busy"] { background: var(--warn); }
+    .status-dot[data-state="error"] { background: var(--danger); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.65; transform: scale(0.92); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .status-dot[data-state="live"] { animation: none; }
+      * { transition-duration: 0.01ms !important; }
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex: 0 0 auto;
+    }
+
+    .chip-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.3rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      max-inline-size: 11rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .chip-pill strong { color: var(--text); font-weight: 700; }
+
+    /* Context / Alert Banners */
+    .banners {
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      padding: 0 max(0.75rem, env(safe-area-inset-right, 0px)) 0 max(0.75rem, env(safe-area-inset-left, 0px));
+    }
+    .banners:empty { display: none; }
+
+    .banner {
+      margin-top: 0.45rem;
+      padding: 0.65rem 0.85rem;
+      border-radius: 12px;
+      font-size: 0.85rem;
+      line-height: 1.4;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.6rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .banner.warn { border-color: color-mix(in srgb, var(--warn) 60%, var(--border)); }
+    .banner.err { border-color: color-mix(in srgb, var(--danger) 65%, var(--border)); color: var(--text); }
+    .banner button { min-block-size: 32px; min-inline-size: 32px; padding: 0.25rem 0.6rem; font-size: 0.8rem; }
+
+    /* Main Caption Stage */
+    main.stage {
+      position: relative;
+      flex: 1 0 auto;
+      min-height: 360px;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+
+    html.is-standalone main.stage {
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    .caption-scroll {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior-y: contain;
+      -webkit-overflow-scrolling: touch;
+      padding: 1.1rem max(1rem, env(safe-area-inset-right, 0px)) 2rem max(1rem, env(safe-area-inset-left, 0px));
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      scroll-behavior: smooth;
+    }
+
+    .caption-empty {
+      margin: auto;
+      max-inline-size: 30rem;
+      text-align: center;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.9rem;
+    }
+    .caption-empty h2 {
+      font-size: 1.35rem;
+      color: var(--text);
+    }
+    .caption-empty p {
+      margin: 0;
+      color: var(--text-dim);
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+    .quick-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
+    }
+
+    .caption-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.72rem;
+      margin-top: auto;
+    }
+
+    .caption-line {
+      font-family: var(--font-caption);
+      font-size: var(--caption-size);
+      line-height: var(--caption-lh);
+      font-weight: 600;
+      color: var(--caption-text);
+      letter-spacing: -0.005em;
+      text-wrap: pretty;
+      padding: 0.15rem 0;
+      animation: capIn 0.16s ease-out;
+    }
+    .caption-line.older {
+      opacity: 0.72;
+    }
+    .caption-line.interim {
+      color: var(--caption-interim);
+      font-style: italic;
+    }
+    .caption-line .ts {
+      display: inline-block;
+      font-family: var(--font-sans);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-dim);
+      margin-inline-end: 0.5rem;
+      vertical-align: middle;
+      font-variant-numeric: tabular-nums;
+    }
+    .caption-line .noun {
+      color: var(--caption-noun);
+      text-decoration: underline;
+      text-decoration-thickness: 1.5px;
+      text-underline-offset: 3px;
+      text-decoration-color: color-mix(in srgb, var(--caption-noun) 45%, transparent);
+    }
+    .caption-line .cue {
+      color: var(--caption-cue);
+      font-style: italic;
+      font-weight: 500;
+    }
+
+    @keyframes capIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Jump to live pill */
+    .jump-live {
+      position: absolute;
+      bottom: 0.85rem;
+      left: 50%;
+      transform: translateX(-50%);
+      border-radius: 999px;
+      padding: 0.45rem 1rem;
+      background: var(--accent);
+      color: var(--accent-fg);
+      border: none;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+      z-index: 5;
+      font-size: 0.85rem;
+    }
+    .jump-live[hidden] { display: none; }
+
+    /* Theater Mode Exit Pill */
+    .theater-pill {
+      position: fixed;
+      top: max(0.5rem, env(safe-area-inset-top, 0px));
+      right: max(0.6rem, env(safe-area-inset-right, 0px));
+      z-index: 25;
+      opacity: 0.38;
+      border-radius: 999px;
+      padding: 0.35rem 0.7rem;
+      font-size: 0.75rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .theater-pill:hover, .theater-pill:focus-visible { opacity: 0.95; }
+    .theater-pill[hidden] { display: none; }
+
+    /* Bottom Dock */
+    .dock {
+      position: sticky;
+      bottom: 0;
+      flex: 0 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      padding: 0.6rem
+               max(0.75rem, env(safe-area-inset-right, 0px))
+               max(0.7rem, env(safe-area-inset-bottom, 0px))
+               max(0.75rem, env(safe-area-inset-left, 0px));
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      z-index: 10;
+    }
+
+    .meter-row {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.78rem;
+      color: var(--text-dim);
+    }
+
+    .meter-track {
+      flex: 1 1 auto;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--ok));
+      transition: width 0.08s linear;
+    }
+    .meter-fill.hot { background: var(--warn); }
+
+    .dock-controls {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .dock-left, .dock-right {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .btn-listen {
+      width: 100%;
+      min-block-size: 48px;
+      border-radius: 999px;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    /* Theater Mode hides chrome */
+    body.theater-mode .topbar,
+    body.theater-mode .dock,
+    body.theater-mode .banners {
+      display: none;
+    }
+
+    /* Native Modal Dialogs — 3-row grid with dedicated scrollable body + 100dvh fit */
+    dialog {
+      width: min(calc(100% - 1rem), 34rem);
+      max-width: 34rem;
+      max-height: calc(100vh - 2rem);
+      max-height: calc(100dvh - 1.5rem);
+      margin: auto;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 20px 56px rgba(0, 0, 0, 0.8);
+      overflow: hidden;
+    }
+    dialog[open] {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+    }
+    dialog:modal {
+      overscroll-behavior: contain;
+    }
+    dialog::backdrop {
+      background: rgba(0, 0, 0, 0.78);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    .dlg-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.85rem 1rem;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .dlg-head h1 {
+      font-size: 1.08rem;
+      font-weight: 700;
+    }
+
+    .dlg-body {
+      padding: 1rem;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior-y: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .dlg-foot {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom, 0px));
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    .field label {
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .hint {
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      line-height: 1.4;
+      margin: 0;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="url"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font: inherit;
+      font-size: 0.95rem;
+    }
+    textarea {
+      min-height: 5.2rem;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.65rem;
+    }
+    @media (max-width: 440px) {
+      .row-2 { grid-template-columns: 1fr; }
+    }
+
+    .inline-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .inline-row > input, .inline-row > select { flex: 1 1 auto; min-width: 0; }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      min-block-size: var(--target-size);
+      cursor: pointer;
+    }
+    .check-row span {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+    .check-row small {
+      font-weight: 400;
+      font-size: 0.76rem;
+      color: var(--text-dim);
+    }
+    .check-row input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      flex: 0 0 auto;
+    }
+
+    .range-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .range-row input[type="range"] {
+      flex: 1 1 auto;
+      min-block-size: 32px;
+    }
+    .range-val {
+      min-inline-size: 3.4rem;
+      text-align: right;
+      font-size: 0.85rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+    }
+
+    .tag-cloud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.22rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+      border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+      color: var(--text);
+    }
+
+    .preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+    .preset-btn {
+      min-block-size: 34px;
+      padding: 0.3rem 0.65rem;
+      font-size: 0.78rem;
+      border-radius: 999px;
+    }
+
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.45rem;
+    }
+    @media (max-width: 440px) {
+      .theme-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .theme-card {
+      flex-direction: column;
+      padding: 0.55rem 0.4rem;
+      font-size: 0.78rem;
+      gap: 0.3rem;
+    }
+    .theme-card[aria-pressed="true"] {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
+    }
+    .swatch {
+      width: 28px;
+      height: 18px;
+      border-radius: 5px;
+      border: 1px solid rgba(128,128,128,0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .engine-badge {
+      font-size: 0.72rem;
+      padding: 0.12rem 0.45rem;
+      border-radius: 6px;
+      background: color-mix(in srgb, var(--accent) 18%, transparent);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .section-card {
+      padding: 0.8rem;
+      border-radius: 12px;
+      background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .section-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+    }
+
+    .toast {
+      position: fixed;
+      inset: auto auto calc(5.4rem + env(safe-area-inset-bottom, 0px)) 50%;
+      transform: translateX(-50%);
+      margin: 0;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.55rem 0.95rem;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      z-index: 40;
+      max-inline-size: calc(100vw - 2rem);
+      text-align: center;
+    }
+    .toast[hidden] { display: none; }
+
+    .inline-status {
+      padding: 0.65rem 0.8rem;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      line-height: 1.4;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .inline-status[hidden] { display: none; }
+    .inline-status[data-kind="ok"] {
+      border-color: color-mix(in srgb, var(--ok) 60%, var(--border));
+      color: var(--ok);
+    }
+    .inline-status[data-kind="err"] {
+      border-color: color-mix(in srgb, var(--danger) 65%, var(--border));
+      color: var(--danger);
+    }
+    .inline-status[data-kind="busy"] {
+      border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+      color: var(--accent);
+    }
+
+    .progress-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+    .progress-wrap[hidden] { display: none; }
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.15s ease;
+    }
+    .local-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ok);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="status-dot" id="statusDot" data-state="idle" aria-hidden="true"></span>
+        <h1 class="brand-title" id="headerTitle">CineCaption</h1>
+        <button type="button" class="chip-pill" id="btnQuickContext" aria-label="Edit movie context and proper nouns">
+          <strong id="movieBadge">No movie set</strong>
+        </button>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="icon-btn" id="btnTheater" aria-label="Enter theater mode (hide controls)">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="btnDisplay" aria-label="Display, brightness, and text size">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
+        </button>
+        <button type="button" class="icon-btn" id="btnSettings" aria-label="Engine and API settings">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="banners" id="banners" role="region" aria-label="Notices"></div>
+
+    <main class="stage" id="stage">
+      <div class="caption-scroll" id="captionScroll" tabindex="0" aria-label="Live movie captions">
+        <div class="caption-empty" id="emptyState">
+          <h2>Ready for Movie Captions</h2>
+          <p>
+            Set the movie &amp; character names so proper nouns spell right, pick a <strong>Local (No Key)</strong> model or a free-tier cloud API (Gemini / Groq / Wispr), and press <strong>Start Captioning</strong>.
+          </p>
+          <div class="quick-actions">
+            <button type="button" id="btnEmptyContext">1. Movie &amp; Names</button>
+            <button type="button" id="btnEmptySettings">2. Engine &amp; Key</button>
+          </div>
+          <div class="quick-actions">
+            <button type="button" class="primary btn-listen" id="btnEmptyStart" style="min-inline-size:14rem">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+              3. Start Captioning
+            </button>
+            <button type="button" id="btnRunDemo">Preview Demo</button>
+          </div>
+          <p class="hint">
+            Tip: Tap anywhere on captions during the film to toggle distraction-free Theater Mode. Screen stays awake automatically while listening.
+          </p>
+        </div>
+        <div class="caption-list" id="captionList" aria-live="polite" aria-relevant="additions text" aria-atomic="false"></div>
+      </div>
+
+      <button type="button" class="jump-live" id="btnJumpLive" hidden>↓ Jump to Live</button>
+    </main>
+
+    <footer class="dock">
+      <div class="meter-row">
+        <span id="statusText" role="status">Idle — Ready</span>
+        <div class="meter-track" aria-hidden="true">
+          <div class="meter-fill" id="meterFill"></div>
+        </div>
+        <span id="engineTag" class="engine-badge">Gemini</span>
+      </div>
+      <div class="dock-controls">
+        <div class="dock-left">
+          <button type="button" class="icon-btn" id="btnContextDock" aria-label="Movie context and proper nouns">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="2" y1="7" x2="7" y2="7"/><line x1="2" y1="17" x2="7" y2="17"/><line x1="17" y1="17" x2="22" y2="17"/><line x1="17" y1="7" x2="22" y2="7"/></svg>
+          </button>
+        </div>
+        <button type="button" class="primary btn-listen" id="btnToggleListen" aria-pressed="false">
+          <svg id="micIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          <span id="listenLabel">Start Captioning</span>
+        </button>
+        <div class="dock-right">
+          <button type="button" class="icon-btn" id="btnExport" aria-label="Export or share transcript">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <button type="button" class="theater-pill" id="btnExitTheater" hidden>Exit Theater</button>
+  <div class="toast" id="toast" popover="manual" role="status" aria-live="polite" hidden></div>
+
+  <!-- DIALOG 1: MOVIE CONTEXT & PROPER NOUNS -->
+  <dialog id="dlgContext" closedby="any" aria-labelledby="dlgContextTitle">
+    <div class="dlg-head">
+      <h1 id="dlgContextTitle">Movie Context &amp; Proper Nouns</h1>
+      <button type="button" class="icon-btn ghost" data-close-dialog aria-label="Close movie context">✕</button>
+    </div>
+    <div class="dlg-body">
+      <div class="field">
+        <label for="movieTitleInput">Movie or Show Title</label>
+        <div class="inline-row">
+          <input type="text" id="movieTitleInput" placeholder="e.g. Dune: Part Two" autocomplete="off">
+          <button type="button" class="primary" id="btnAutoFill">Auto-Fill</button>
+        </div>
+        <p class="hint">Auto-Fill uses your Gemini, Groq, or OpenAI key to populate cast names, places &amp; jargon automatically.</p>
+      </div>
+
+      <div class="field">
+        <span class="section-title">Quick Movie Presets</span>
+        <div class="preset-bar" id="presetBar"></div>
+      </div>
+
+      <div class="field">
+        <label for="glossaryInput">Proper Nouns, Character Names &amp; Terms</label>
+        <p class="hint" id="glossaryHint">Separate with commas or new lines. Injected directly into Wispr dictionary_context, Gemini system prompt, Whisper prompt, and Deepgram keyterms.</p>
+        <textarea id="glossaryInput" aria-describedby="glossaryHint" placeholder="Paul Atreides, Chani, Arrakis, Bene Gesserit, Muad'Dib, Stilgar, Harkonnen..."></textarea>
+        <div class="tag-cloud" id="tagCloud" aria-label="Active proper noun terms"></div>
+      </div>
+
+      <div class="field">
+        <label for="movieNotesInput">Setting, Accents &amp; Tone Notes (Optional)</label>
+        <input type="text" id="movieNotesInput" placeholder="e.g. Fast British dialogue, sci-fi terms, whispered scenes" autocomplete="off">
+      </div>
+
+      <label class="check-row">
+        <span>
+          Include Sound Cues (SDH)
+          <small>Adds [music swells], [laughter], [whispering] (Gemini engine)</small>
+        </span>
+        <input type="checkbox" id="chkSdhCues" checked>
+      </label>
+
+      <label class="check-row">
+        <span>
+          Highlight Proper Nouns
+          <small>Subtly tint recognized cast &amp; place names for faster scanning</small>
+        </span>
+        <input type="checkbox" id="chkHighlightNouns" checked>
+      </label>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" id="btnClearContext">Clear</button>
+      <button type="button" class="primary" id="btnSaveContext">Save Context</button>
+    </div>
+  </dialog>
+
+  <!-- DIALOG 2: ENGINE & API SETTINGS -->
+  <dialog id="dlgSettings" closedby="any" aria-labelledby="dlgSettingsTitle">
+    <div class="dlg-head">
+      <h1 id="dlgSettingsTitle">Transcription Engine &amp; Audio</h1>
+      <button type="button" class="icon-btn ghost" data-close-dialog aria-label="Close settings">✕</button>
+    </div>
+    <div class="dlg-body">
+      <div class="field">
+        <label for="engineSelect">Speech Engine (All Client-Side)</label>
+        <select id="engineSelect">
+          <optgroup label="Local / On-Device (No API Key)">
+            <option value="local_onnx">Local On-Device AI — Moonshine / Whisper (~30–65 MB cached)</option>
+            <option value="chrome_ai">Chrome Built-in Audio LLM (0 MB download, Gemini Nano)</option>
+            <option value="browser">Browser Built-in Speech (0 MB download, instant)</option>
+          </optgroup>
+          <optgroup label="Cloud APIs (Highest Movie &amp; Proper-Noun Accuracy)">
+            <option value="gemini">Gemini Audio LLM (Free tier — best context + SDH cues)</option>
+            <option value="groq">Groq Whisper Turbo + LLM Polish (Free tier — blazing fast)</option>
+            <option value="wispr">Wispr Flow API (LLM context + dictionary_context)</option>
+            <option value="deepgram">Deepgram Nova-3 Live Stream (Sub-second WebSocket)</option>
+            <option value="openai">OpenAI GPT-4o Transcribe / Whisper</option>
+          </optgroup>
+        </select>
+        <p class="hint" id="engineDesc"></p>
+      </div>
+
+      <div class="section-card" id="engineConfigCard">
+        <div class="field" id="apiKeyWrap">
+          <label for="apiKeyInput" id="apiKeyLabel">API Key (Stored only on this phone)</label>
+          <div class="inline-row">
+            <input type="password" id="apiKeyInput" placeholder="Paste API key..." autocomplete="off" spellcheck="false">
+            <button type="button" id="btnToggleKeyVis" aria-label="Show or hide API key">Show</button>
+          </div>
+          <p class="hint" id="apiKeyHelp">Saved locally in browser localStorage. Never sent anywhere except the selected provider.</p>
+        </div>
+
+        <div class="field" id="modelWrap">
+          <label for="modelSelect">Model</label>
+          <select id="modelSelect"></select>
+        </div>
+
+        <div id="localOnnxWrap" hidden>
+          <div class="row-2">
+            <button type="button" class="primary" id="btnPreloadLocal">Pre-Load for Offline</button>
+            <button type="button" id="btnClearLocalCache">Clear Cached Model</button>
+          </div>
+          <div class="progress-wrap" id="localProgressWrap" hidden>
+            <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="localProgressBar">
+              <div class="progress-fill" id="localProgressFill"></div>
+            </div>
+            <p class="hint" id="localProgressText">Preparing model…</p>
+          </div>
+          <p class="hint" id="localStatusText">Downloads once on Wi-Fi and caches in phone storage for offline theater use. Paired with local phonetic proper-noun correction.</p>
+          <label class="check-row" style="margin-top:0.5rem">
+            <span>
+              Use WebGPU Acceleration (Experimental)
+              <small>Faster on supported Android/desktop GPUs; leave off on iPhone to avoid Safari memory limits</small>
+            </span>
+            <input type="checkbox" id="chkLocalWebGpu">
+          </label>
+        </div>
+
+        <div id="chromeAiWrap" hidden>
+          <p class="hint" id="chromeAiStatus">Checking on-device Chrome Built-in AI availability…</p>
+        </div>
+
+        <label class="check-row" id="browserLocalWrap" hidden>
+          <span>
+            Prefer On-Device Processing (processLocally)
+            <small>Forces browser speech engine to stay offline using the device language pack when supported</small>
+          </span>
+          <input type="checkbox" id="chkBrowserLocal" checked>
+        </label>
+
+        <label class="check-row" id="wisprClientModeWrap" hidden>
+          <span>
+            Use Client JWT Endpoint (/client_api)
+            <small>Enable if pasting a short-lived Wispr Client JWT instead of Org API key</small>
+          </span>
+          <input type="checkbox" id="chkWisprClientMode">
+        </label>
+
+        <label class="check-row" id="groqPolishWrap" hidden>
+          <span>
+            LLM Proper-Noun Polish Pass
+            <small>Runs ultra-fast Llama 3.1 8B (~150ms) to fix phonetic proper-noun errors</small>
+          </span>
+          <input type="checkbox" id="chkGroqPolish" checked>
+        </label>
+
+        <label class="check-row" id="deepgramDiarizeWrap" hidden>
+          <span>
+            Speaker Change Markers
+            <small>Adds a dash (—) when a different actor starts speaking</small>
+          </span>
+          <input type="checkbox" id="chkDeepgramDiarize" checked>
+        </label>
+
+        <div class="row-2">
+          <div class="field">
+            <label for="langSelect">Movie Language</label>
+            <select id="langSelect">
+              <option value="en">English (en)</option>
+              <option value="es">Spanish (es)</option>
+              <option value="fr">French (fr)</option>
+              <option value="de">German (de)</option>
+              <option value="ja">Japanese (ja)</option>
+              <option value="ko">Korean (ko)</option>
+              <option value="zh">Chinese (zh)</option>
+              <option value="hi">Hindi (hi)</option>
+              <option value="it">Italian (it)</option>
+              <option value="pt">Portuguese (pt)</option>
+              <option value="auto">Auto-detect</option>
+            </select>
+          </div>
+          <div class="field" id="chunkSecWrap">
+            <label for="chunkPaceSelect">Caption Pace</label>
+            <select id="chunkPaceSelect">
+              <option value="fast">Snappy (2.0s–3.8s)</option>
+              <option value="balanced" selected>Balanced (2.6s–4.8s)</option>
+              <option value="context">Max Context (3.5s–6.2s)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-card">
+        <span class="section-title">Phone Microphone &amp; Room Acoustics</span>
+        <label class="check-row">
+          <span>
+            Cinema / Far-Field Mic Mode
+            <small>Disables browser echo/noise suppression that swallows TV &amp; theater dialogue</small>
+          </span>
+          <input type="checkbox" id="chkFarField" checked>
+        </label>
+        <div class="field">
+          <label for="vadSensitivity">Silence Gate Sensitivity</label>
+          <select id="vadSensitivity">
+            <option value="0.004">Very Sensitive (Quiet TV / Far seat)</option>
+            <option value="0.010" selected>Normal (Living room / Theater)</option>
+            <option value="0.022">Strict (Noisy room / Ignore murmurs)</option>
+            <option value="0">Always Send (Disable silence gate)</option>
+          </select>
+        </div>
+      </div>
+      <div class="inline-status" id="settingsTestStatus" role="status" aria-live="polite" hidden></div>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" id="btnTestEngine">Test Connection</button>
+      <button type="button" class="primary" id="btnSaveSettings">Save &amp; Close</button>
+    </div>
+  </dialog>
+
+  <!-- DIALOG 3: DISPLAY & THEATER COMFORT -->
+  <dialog id="dlgDisplay" closedby="any" aria-labelledby="dlgDisplayTitle">
+    <div class="dlg-head">
+      <h1 id="dlgDisplayTitle">Display &amp; Theater Comfort</h1>
+      <button type="button" class="icon-btn ghost" data-close-dialog aria-label="Close display settings">✕</button>
+    </div>
+    <div class="dlg-body">
+      <div class="field">
+        <span class="section-title">Color Theme</span>
+        <div class="theme-grid" id="themeGrid">
+          <button type="button" class="theme-card" data-theme-pick="oled" aria-pressed="true">
+            <span class="swatch" style="background:#000;color:#fff">Aa</span>
+            OLED White
+          </button>
+          <button type="button" class="theme-card" data-theme-pick="yellow" aria-pressed="false">
+            <span class="swatch" style="background:#000;color:#ffe600">Aa</span>
+            Classic CC
+          </button>
+          <button type="button" class="theme-card" data-theme-pick="amber" aria-pressed="false">
+            <span class="swatch" style="background:#000;color:#ffb347">Aa</span>
+            Cinema Amber
+          </button>
+          <button type="button" class="theme-card" data-theme-pick="light" aria-pressed="false">
+            <span class="swatch" style="background:#fff;color:#020617">Aa</span>
+            Daylight
+          </button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="fontSizeRange">Caption Text Size</label>
+        <div class="range-row">
+          <input type="range" id="fontSizeRange" min="18" max="44" step="1" value="26">
+          <span class="range-val" id="fontSizeVal">26px</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="dimmerRange">Theater Screen Dimmer</label>
+        <p class="hint">Dims captions below your phone's minimum brightness so you won't disturb neighbors in a dark theater.</p>
+        <div class="range-row">
+          <input type="range" id="dimmerRange" min="25" max="100" step="5" value="100">
+          <span class="range-val" id="dimmerVal">100%</span>
+        </div>
+      </div>
+
+      <label class="check-row">
+        <span>
+          Show Timestamps
+          <small>Display elapsed time next to each line</small>
+        </span>
+        <input type="checkbox" id="chkTimestamps">
+      </label>
+
+      <label class="check-row">
+        <span>
+          Dim Older Lines
+          <small>Keep the newest dialogue brightest so your eyes lock on immediately</small>
+        </span>
+        <input type="checkbox" id="chkDimOlder" checked>
+      </label>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="primary" data-close-dialog>Done</button>
+    </div>
+  </dialog>
+
+  <!-- DIALOG 4: EXPORT & SHARE WITH FRIEND -->
+  <dialog id="dlgExport" closedby="any" aria-labelledby="dlgExportTitle">
+    <div class="dlg-head">
+      <h1 id="dlgExportTitle">Share &amp; Export</h1>
+      <button type="button" class="icon-btn ghost" data-close-dialog aria-label="Close share menu">✕</button>
+    </div>
+    <div class="dlg-body">
+      <div class="section-card">
+        <span class="section-title">Share Setup With Your Friend</span>
+        <p class="hint">Copies a link with the current movie title, proper nouns, display theme &amp; engine pre-loaded (works when hosted on HTTPS like GitHub Pages or Netlify Drop).</p>
+        <label class="check-row">
+          <span>
+            Include API Key in Link
+            <small>Off by default. Only enable if sending privately to a trusted friend.</small>
+          </span>
+          <input type="checkbox" id="chkShareKey">
+        </label>
+        <button type="button" class="primary" id="btnCopyShareLink">Copy Shareable Setup Link</button>
+      </div>
+
+      <div class="section-card">
+        <span class="section-title">Transcript Actions</span>
+        <div class="row-2">
+          <button type="button" id="btnCopyTranscript">Copy Text</button>
+          <button type="button" id="btnDownloadSrt">Download .SRT</button>
+        </div>
+        <button type="button" class="danger" id="btnClearCaptions">Clear Current Captions</button>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" data-close-dialog>Close</button>
+    </div>
+  </dialog>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // Enable full-viewport locked cinema shell only when opened standalone (not inside an auto-sized preview iframe)
+      try {
+        if (window.self === window.top) {
+          document.documentElement.classList.add('is-standalone');
+        }
+      } catch (_) {}
+
+      // ============================================================
+      // 1. STATE, STORAGE & ENGINE CATALOG
+      // ============================================================
+      const STORAGE_KEY = 'cinecaption_v1';
+
+      const NO_KEY_ENGINES = new Set(['local_onnx', 'chrome_ai', 'browser']);
+
+      const ENGINES = {
+        local_onnx: {
+          short: 'Local AI',
+          desc: 'Runs 100% locally in your phone browser via Transformers.js ONNX Web Worker — NO API key needed. Downloads once (~30 MB for Moonshine Tiny), caches for offline theater use, and applies local phonetic proper-noun correction.',
+          keyLabel: '',
+          keyHelp: '',
+          models: [
+            { id: 'onnx-community/moonshine-tiny-ONNX', label: 'Moonshine Tiny q8/q4 (~30 MB — Fastest, Best for Phones)' },
+            { id: 'onnx-community/whisper-tiny.en', label: 'Whisper Tiny.en q8 (~42 MB — Classic English)' },
+            { id: 'onnx-community/moonshine-base-ONNX', label: 'Moonshine Base q8/q4 (~65 MB — Higher Accuracy)' }
+          ]
+        },
+        chrome_ai: {
+          short: 'Chrome AI',
+          desc: 'Uses Chrome\'s built-in on-device Gemini Nano multimodal audio model (LanguageModel API). 0 MB site download, no API key, and full LLM proper-noun context on supported Chrome devices.',
+          keyLabel: '',
+          keyHelp: '',
+          models: [
+            { id: 'gemini-nano-audio', label: 'Built-in On-Device Gemini Nano (Multimodal Audio)' }
+          ]
+        },
+        gemini: {
+          short: 'Gemini',
+          desc: 'Native multimodal LLM audio understanding. Directly hears the movie with full plot, cast names, rolling dialogue & optional [sound cues] in a single fast call. Free tier available (no credit card).',
+          keyLabel: 'Google Gemini API Key',
+          keyHelp: 'Free key (no card) at aistudio.google.com/apikey. Sent directly from your browser to generativelanguage.googleapis.com.',
+          models: [
+            { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (Fast + Free Tier, Recommended)' },
+            { id: 'gemini-3.5-flash', label: 'Gemini 3.5 Flash (Highest Context Accuracy)' },
+            { id: 'gemini-3.5-transcribe', label: 'Gemini 3.5 Transcribe (Dedicated Custom Vocab API)' },
+            { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Legacy Alias)' }
+          ]
+        },
+        wispr: {
+          short: 'Wispr Flow',
+          desc: 'LLM-assisted speech API designed for proper nouns. Uses dictionary_context + rolling before_text on clean 16kHz PCM WAV audio. (Note: Wispr developer API requires approval at platform.wisprflow.ai.)',
+          keyLabel: 'Wispr Flow API Key or Client JWT',
+          keyHelp: 'Sent directly to platform-api.wisprflow.ai with 16kHz Base64 WAV + dictionary_context.',
+          models: [
+            { id: 'wispr-flow-v1', label: 'Wispr Flow Voice Interface API (16kHz WAV)' }
+          ]
+        },
+        groq: {
+          short: 'Groq',
+          desc: 'Whisper Large v3 Turbo (~250ms!) with prompt conditioning + optional Llama 3.1 8B proper-noun correction pass. Instant free tier (no credit card).',
+          keyLabel: 'Groq API Key',
+          keyHelp: 'Instant free key at console.groq.com. Sent directly from browser to api.groq.com.',
+          models: [
+            { id: 'whisper-large-v3-turbo', label: 'Whisper Large v3 Turbo (Fastest)' },
+            { id: 'whisper-large-v3', label: 'Whisper Large v3 (Max Multilingual Accuracy)' }
+          ]
+        },
+        deepgram: {
+          short: 'Deepgram',
+          desc: 'True sub-second real-time WebSocket streaming with Nova-3 keyterm prompting, instant word-by-word interim captions & speaker change markers.',
+          keyLabel: 'Deepgram API Key',
+          keyHelp: 'Free $200 credit at console.deepgram.com. Streams directly over wss://api.deepgram.com.',
+          models: [
+            { id: 'nova-3', label: 'Nova-3 (Best Accuracy + Keyterm Prompting)' },
+            { id: 'nova-3-general', label: 'Nova-3 General' }
+          ]
+        },
+        openai: {
+          short: 'OpenAI',
+          desc: 'OpenAI GPT-4o Transcribe / Whisper with full movie context prompt injection directly from browser.',
+          keyLabel: 'OpenAI API Key',
+          keyHelp: 'From platform.openai.com. Sent directly from browser to api.openai.com.',
+          models: [
+            { id: 'gpt-4o-transcribe', label: 'GPT-4o Transcribe (Best Context & Proper Nouns)' },
+            { id: 'gpt-4o-mini-transcribe', label: 'GPT-4o Mini Transcribe (Fast & Low Cost)' },
+            { id: 'whisper-1', label: 'Whisper-1 (Classic)' }
+          ]
+        },
+        browser: {
+          short: 'Browser',
+          desc: 'Zero-download built-in browser speech recognition + local phonetic proper-noun autocorrect. Instant startup with no API key.',
+          keyLabel: '',
+          keyHelp: 'No API key required. Uses Chrome/Safari built-in speech engine.',
+          models: [
+            { id: 'web-speech', label: 'Built-in Device Speech Recognition' }
+          ]
+        }
+      };
+
+      const MOVIE_PRESETS = [
+        {
+          title: 'Dune: Part Two',
+          terms: ['Paul Atreides', 'Chani', 'Arrakis', 'Bene Gesserit', "Muad'Dib", 'Lisan al Gaib', 'Feyd-Rautha', 'Harkonnen', 'Kwisatz Haderach', 'Stilgar', 'Gurney Halleck', 'Lady Jessica', 'Irulan', 'Shai-Hulud', 'Fremen', 'Sietch Tabr', 'Giedi Prime', 'Chakobsa'],
+          notes: 'Sci-fi epic, whispered voices, booming soundscape, fictional Fremen/Chakobsa terms.'
+        },
+        {
+          title: 'The Lord of the Rings',
+          terms: ['Frodo Baggins', 'Samwise Gamgee', 'Aragorn', 'Gandalf', 'Legolas', 'Gimli', 'Boromir', 'Gollum', 'Smeagol', 'Sauron', 'Saruman', 'Mordor', 'Gondor', 'Minas Tirith', 'Rivendell', 'Lothlorien', 'Galadriel', 'Elrond', 'Rohan', 'Theoden', 'Eowyn', 'Mithril'],
+          notes: 'Fantasy epic with British accents, Elvish terms, archaic phrasing.'
+        },
+        {
+          title: 'Oppenheimer',
+          terms: ['J. Robert Oppenheimer', 'Lewis Strauss', 'Leslie Groves', 'Kitty Oppenheimer', 'Jean Tatlock', 'Edward Teller', 'Niels Bohr', 'Albert Einstein', 'Enrico Fermi', 'Klaus Fuchs', 'Los Alamos', 'Trinity', 'Manhattan Project', 'Alamogordo', 'Berkeley', 'U-235', 'Plutonium'],
+          notes: 'Rapid overlapping dialogue, physics jargon, mid-century political names.'
+        },
+        {
+          title: 'Wicked',
+          terms: ['Elphaba', 'Glinda', 'Galinda', 'Fiyero', 'Shiz University', 'Madame Morrible', 'Nessarose', 'Boq', 'Doctor Dillamond', 'Emerald City', 'Ozdust Ballroom', 'Grimmerie', 'Munchkinland', 'Ozian'],
+          notes: 'Musical with sung lyrics, whimsical Oz terminology and invented words.'
+        }
+      ];
+
+      const DEFAULT_STATE = {
+        engine: 'local_onnx',
+        models: {
+          local_onnx: 'onnx-community/moonshine-tiny-ONNX',
+          chrome_ai: 'gemini-nano-audio',
+          gemini: 'gemini-3.5-flash-lite',
+          wispr: 'wispr-flow-v1',
+          groq: 'whisper-large-v3-turbo',
+          deepgram: 'nova-3',
+          openai: 'gpt-4o-transcribe',
+          browser: 'web-speech'
+        },
+        keys: {
+          gemini: '',
+          wispr: '',
+          groq: '',
+          deepgram: '',
+          openai: ''
+        },
+        localWebGpu: false,
+        browserLocal: true,
+        wisprClientMode: false,
+        groqPolish: true,
+        deepgramDiarize: true,
+        language: 'en',
+        chunkPace: 'balanced',
+        farField: true,
+        vadThreshold: 0.010,
+        movieTitle: '',
+        glossary: [],
+        movieNotes: '',
+        sdhCues: true,
+        highlightNouns: true,
+        theme: 'oled',
+        fontSize: 26,
+        dimmer: 100,
+        showTimestamps: false,
+        dimOlder: true
+      };
+
+      let state = loadState();
+      let captions = []; // { id, text, tsMs, speaker }
+      let sessionStartMs = null;
+      let isListening = false;
+      let autoScroll = true;
+      let demoTimer = null;
+      let wakeLock = null;
+
+      // DOM Refs
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        statusDot: $('statusDot'),
+        statusText: $('statusText'),
+        engineTag: $('engineTag'),
+        movieBadge: $('movieBadge'),
+        banners: $('banners'),
+        captionScroll: $('captionScroll'),
+        captionList: $('captionList'),
+        emptyState: $('emptyState'),
+        btnJumpLive: $('btnJumpLive'),
+        btnToggleListen: $('btnToggleListen'),
+        listenLabel: $('listenLabel'),
+        meterFill: $('meterFill'),
+        btnExitTheater: $('btnExitTheater'),
+        toast: $('toast'),
+        // Dialogs
+        dlgContext: $('dlgContext'),
+        dlgSettings: $('dlgSettings'),
+        dlgDisplay: $('dlgDisplay'),
+        dlgExport: $('dlgExport'),
+        // Context inputs
+        movieTitleInput: $('movieTitleInput'),
+        glossaryInput: $('glossaryInput'),
+        tagCloud: $('tagCloud'),
+        movieNotesInput: $('movieNotesInput'),
+        chkSdhCues: $('chkSdhCues'),
+        chkHighlightNouns: $('chkHighlightNouns'),
+        presetBar: $('presetBar'),
+        // Settings inputs
+        engineSelect: $('engineSelect'),
+        engineDesc: $('engineDesc'),
+        apiKeyWrap: $('apiKeyWrap'),
+        apiKeyLabel: $('apiKeyLabel'),
+        apiKeyInput: $('apiKeyInput'),
+        apiKeyHelp: $('apiKeyHelp'),
+        btnToggleKeyVis: $('btnToggleKeyVis'),
+        modelWrap: $('modelWrap'),
+        modelSelect: $('modelSelect'),
+        localOnnxWrap: $('localOnnxWrap'),
+        btnPreloadLocal: $('btnPreloadLocal'),
+        btnClearLocalCache: $('btnClearLocalCache'),
+        localProgressWrap: $('localProgressWrap'),
+        localProgressBar: $('localProgressBar'),
+        localProgressFill: $('localProgressFill'),
+        localProgressText: $('localProgressText'),
+        localStatusText: $('localStatusText'),
+        chkLocalWebGpu: $('chkLocalWebGpu'),
+        chromeAiWrap: $('chromeAiWrap'),
+        chromeAiStatus: $('chromeAiStatus'),
+        browserLocalWrap: $('browserLocalWrap'),
+        chkBrowserLocal: $('chkBrowserLocal'),
+        wisprClientModeWrap: $('wisprClientModeWrap'),
+        chkWisprClientMode: $('chkWisprClientMode'),
+        groqPolishWrap: $('groqPolishWrap'),
+        chkGroqPolish: $('chkGroqPolish'),
+        deepgramDiarizeWrap: $('deepgramDiarizeWrap'),
+        chkDeepgramDiarize: $('chkDeepgramDiarize'),
+        langSelect: $('langSelect'),
+        chunkSecWrap: $('chunkSecWrap'),
+        chunkPaceSelect: $('chunkPaceSelect'),
+        chkFarField: $('chkFarField'),
+        vadSensitivity: $('vadSensitivity'),
+        settingsTestStatus: $('settingsTestStatus'),
+        // Display inputs
+        themeGrid: $('themeGrid'),
+        fontSizeRange: $('fontSizeRange'),
+        fontSizeVal: $('fontSizeVal'),
+        dimmerRange: $('dimmerRange'),
+        dimmerVal: $('dimmerVal'),
+        chkTimestamps: $('chkTimestamps'),
+        chkDimOlder: $('chkDimOlder'),
+        chkShareKey: $('chkShareKey')
+      };
+
+      function encodeSharePayload(obj) {
+        const bytes = new TextEncoder().encode(JSON.stringify(obj));
+        let bin = '';
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function decodeSharePayload(str) {
+        const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return JSON.parse(new TextDecoder().decode(bytes));
+      }
+
+      function loadState() {
+        let saved = {};
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) saved = JSON.parse(raw);
+        } catch (_) {}
+        const merged = {
+          ...DEFAULT_STATE,
+          ...saved,
+          models: { ...DEFAULT_STATE.models, ...(saved.models || {}) },
+          keys: { ...DEFAULT_STATE.keys, ...(saved.keys || {}) }
+        };
+        // Check URL hash share payload (#s=...)
+        try {
+          const hash = location.hash || '';
+          if (hash.startsWith('#s=')) {
+            const shared = decodeSharePayload(hash.slice(3));
+            if (shared && typeof shared === 'object') {
+              if (shared.engine && ENGINES[shared.engine]) merged.engine = shared.engine;
+              if (typeof shared.movieTitle === 'string') merged.movieTitle = shared.movieTitle;
+              if (Array.isArray(shared.glossary)) merged.glossary = shared.glossary.filter(Boolean).slice(0, 120);
+              if (typeof shared.movieNotes === 'string') merged.movieNotes = shared.movieNotes;
+              if (typeof shared.theme === 'string') merged.theme = shared.theme;
+              if (typeof shared.fontSize === 'number') merged.fontSize = Math.min(44, Math.max(18, shared.fontSize));
+              if (typeof shared.sdhCues === 'boolean') merged.sdhCues = shared.sdhCues;
+              if (shared.key && merged.engine && !NO_KEY_ENGINES.has(merged.engine)) {
+                merged.keys[merged.engine] = shared.key;
+              }
+              history.replaceState(null, '', location.pathname + location.search);
+              setTimeout(() => showToast('Loaded shared movie setup!'), 250);
+            }
+          }
+        } catch (_) {}
+        return merged;
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_) {}
+      }
+
+      // ============================================================
+      // 2. UI HELPERS, ACCESSIBLE DIALOGS & BANNERS
+      // ============================================================
+      let toastTimer = null;
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.hidden = false;
+        // Promote toast into Top Layer when supported so it appears ABOVE open <dialog> modals
+        if (typeof els.toast.showPopover === 'function') {
+          try { els.toast.showPopover(); } catch (_) {}
+        }
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          if (typeof els.toast.hidePopover === 'function') {
+            try { els.toast.hidePopover(); } catch (_) {}
+          }
+          els.toast.hidden = true;
+        }, 3200);
+      }
+
+      function setSettingsStatus(kind, msg) {
+        if (!msg) {
+          els.settingsTestStatus.hidden = true;
+          return;
+        }
+        els.settingsTestStatus.dataset.kind = kind;
+        els.settingsTestStatus.textContent = msg;
+        els.settingsTestStatus.hidden = false;
+        els.settingsTestStatus.scrollIntoView({ block: 'nearest' });
+      }
+
+      function setStatus(mode, text) {
+        els.statusDot.dataset.state = mode;
+        els.statusText.textContent = text;
+      }
+
+      function addBanner(id, message, type = 'warn', actionLabel = '', actionFn = null) {
+        const existing = document.getElementById('banner-' + id);
+        if (existing) existing.remove();
+        const div = document.createElement('div');
+        div.id = 'banner-' + id;
+        div.className = 'banner ' + type;
+        if (type === 'err') div.setAttribute('role', 'alert');
+        const p = document.createElement('div');
+        p.textContent = message;
+        div.appendChild(p);
+        const btnWrap = document.createElement('div');
+        btnWrap.style.display = 'flex';
+        btnWrap.style.gap = '0.35rem';
+        btnWrap.style.flexShrink = '0';
+        if (actionLabel && actionFn) {
+          const act = document.createElement('button');
+          act.type = 'button';
+          act.className = 'primary';
+          act.textContent = actionLabel;
+          act.addEventListener('click', actionFn);
+          btnWrap.appendChild(act);
+        }
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.textContent = '✕';
+        close.setAttribute('aria-label', 'Dismiss notice');
+        close.addEventListener('click', () => div.remove());
+        btnWrap.appendChild(close);
+        div.appendChild(btnWrap);
+        els.banners.appendChild(div);
+      }
+
+      function clearBanner(id) {
+        const existing = document.getElementById('banner-' + id);
+        if (existing) existing.remove();
+      }
+
+      // Fallback light-dismiss for Safari / browsers without <dialog closedby="any">
+      if (!('closedBy' in HTMLDialogElement.prototype)) {
+        const outside = (e, dialog) => {
+          const r = dialog.getBoundingClientRect();
+          return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+          let pressedOutside = false;
+          dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e, dialog); });
+          dialog.addEventListener('pointerup', (e) => {
+            if (pressedOutside && outside(e, dialog)) dialog.close();
+          });
+        }
+      }
+
+      for (const btn of document.querySelectorAll('[data-close-dialog]')) {
+        btn.addEventListener('click', () => btn.closest('dialog')?.close());
+      }
+
+      function applyDisplayPrefs() {
+        document.documentElement.dataset.theme = state.theme === 'oled' ? '' : state.theme;
+        document.documentElement.style.setProperty('--caption-size', state.fontSize + 'px');
+        document.documentElement.style.setProperty('--dimmer', (state.dimmer / 100).toFixed(2));
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.content = state.theme === 'light' ? '#f8fafc' : '#000000';
+        els.fontSizeRange.value = String(state.fontSize);
+        els.fontSizeVal.textContent = state.fontSize + 'px';
+        els.dimmerRange.value = String(state.dimmer);
+        els.dimmerVal.textContent = state.dimmer + '%';
+        els.chkTimestamps.checked = state.showTimestamps;
+        els.chkDimOlder.checked = state.dimOlder;
+        for (const card of els.themeGrid.querySelectorAll('.theme-card')) {
+          card.setAttribute('aria-pressed', String(card.dataset.themePick === state.theme));
+        }
+        renderCaptions();
+      }
+
+      function syncHeaderSummary() {
+        els.engineTag.textContent = ENGINES[state.engine]?.short || state.engine;
+        const count = state.glossary.length;
+        const hasContext = Boolean(state.movieTitle || count);
+        const hasEngineReady = NO_KEY_ENGINES.has(state.engine) || Boolean((state.keys[state.engine] || '').trim());
+        if (state.movieTitle) {
+          els.movieBadge.textContent = count ? `${state.movieTitle} (${count})` : state.movieTitle;
+        } else if (count) {
+          els.movieBadge.textContent = `${count} proper nouns`;
+        } else {
+          els.movieBadge.textContent = 'Set Movie & Names';
+        }
+        const b1 = $('btnEmptyContext');
+        const b2 = $('btnEmptySettings');
+        if (b1) b1.textContent = hasContext ? '1. Movie & Names ✓' : '1. Movie & Names';
+        if (b2) b2.textContent = hasEngineReady ? `2. ${ENGINES[state.engine]?.short || 'Engine'} ✓` : '2. Engine & Key';
+      }
+
+      // ============================================================
+      // 3. CAPTION RENDERING, PROPER NOUN HIGHLIGHT & OVERLAP DEDUP
+      // ============================================================
+      let interimEl = null;
+
+      function escapeRegex(s) {
+        return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }
+
+      function formatElapsed(ms) {
+        const s = Math.max(0, Math.floor(ms / 1000));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      }
+
+      function buildCaptionFragment(text) {
+        const frag = document.createDocumentFragment();
+        // Split out [sound cues] and optionally highlight proper nouns safely via DOM nodes (zero innerHTML XSS)
+        const terms = state.highlightNouns
+          ? [...state.glossary].filter(t => t.length >= 2).sort((a, b) => b.length - a.length)
+          : [];
+        const parts = [];
+        parts.push('\\[[^\\]]{1,40}\\]');
+        if (terms.length) {
+          parts.push('\\b(?:' + terms.map(escapeRegex).join('|') + ')\\b');
+        }
+        const re = new RegExp('(' + parts.join('|') + ')', 'gi');
+        let last = 0;
+        let match;
+        while ((match = re.exec(text)) !== null) {
+          if (match.index > last) {
+            frag.appendChild(document.createTextNode(text.slice(last, match.index)));
+          }
+          const span = document.createElement('span');
+          const tok = match[0];
+          span.className = tok.startsWith('[') ? 'cue' : 'noun';
+          span.textContent = tok;
+          frag.appendChild(span);
+          last = match.index + tok.length;
+        }
+        if (last < text.length) {
+          frag.appendChild(document.createTextNode(text.slice(last)));
+        }
+        return frag;
+      }
+
+      function renderCaptions() {
+        els.emptyState.hidden = captions.length > 0 || !!interimEl;
+        els.captionList.innerHTML = '';
+        const visible = captions.slice(-180);
+        const total = visible.length;
+        visible.forEach((item, idx) => {
+          const p = document.createElement('div');
+          p.className = 'caption-line';
+          if (state.dimOlder && idx < total - 2) p.classList.add('older');
+          if (state.showTimestamps) {
+            const ts = document.createElement('span');
+            ts.className = 'ts';
+            ts.textContent = formatElapsed(item.tsMs);
+            p.appendChild(ts);
+          }
+          p.appendChild(buildCaptionFragment(item.text));
+          els.captionList.appendChild(p);
+        });
+        if (interimEl) els.captionList.appendChild(interimEl);
+        if (autoScroll) scrollToBottom();
+      }
+
+      function setInterim(text) {
+        const clean = (text || '').trim();
+        if (!clean) {
+          if (interimEl) { interimEl.remove(); interimEl = null; }
+          els.emptyState.hidden = captions.length > 0;
+          return;
+        }
+        els.emptyState.hidden = true;
+        if (!interimEl) {
+          interimEl = document.createElement('div');
+          interimEl.className = 'caption-line interim';
+          els.captionList.appendChild(interimEl);
+        }
+        interimEl.textContent = clean;
+        if (autoScroll) scrollToBottom();
+      }
+
+      function scrollToBottom() {
+        els.captionScroll.scrollTop = els.captionScroll.scrollHeight;
+      }
+
+      // Smart word-overlap deduplication across chunk boundaries
+      function deduplicateAgainstPrevious(newText) {
+        const cleaned = newText.replace(/\s+/g, ' ').trim();
+        if (!cleaned || captions.length === 0) return cleaned;
+        const prev = captions[captions.length - 1].text;
+        const norm = (w) => w.toLowerCase().replace(/[^a-z0-9']/g, '');
+        const prevWords = prev.split(/\s+/);
+        const newWords = cleaned.split(/\s+/);
+        const maxCheck = Math.min(7, prevWords.length, newWords.length);
+        for (let k = maxCheck; k >= 1; k--) {
+          let match = true;
+          for (let i = 0; i < k; i++) {
+            const a = norm(prevWords[prevWords.length - k + i]);
+            const b = norm(newWords[i]);
+            if (!a || a !== b) { match = false; break; }
+          }
+          if (match) {
+            return newWords.slice(k).join(' ').trim();
+          }
+        }
+        // Reject exact duplicate of last line
+        if (norm(prev) === norm(cleaned)) return '';
+        return cleaned;
+      }
+
+      // Classic Whisper / ASR silence hallucination guard
+      const HALLUCINATION_PATTERNS = [
+        /^(thank you( very much| for watching| so much)?|thanks for watching)[.!?\s]*$/i,
+        /^(subtitles by|captioned by|amara\.org|mbc|subscribe|like and subscribe).*$/i,
+        /^(\[?(silence|no speech|inaudible|blank_audio|none)\]?)[.\s]*$/i,
+        /^(you|bye|bye-bye|okay|uh|um)[.!?\s]*$/i
+      ];
+
+      function isLikelyHallucination(text, peakRms) {
+        const t = (text || '').trim();
+        if (!t) return true;
+        if (peakRms < 0.014) {
+          for (const rx of HALLUCINATION_PATTERNS) {
+            if (rx.test(t)) return true;
+          }
+        }
+        // Detect pathological single-word loops ("the the the the the")
+        const words = t.toLowerCase().split(/\s+/);
+        if (words.length >= 6) {
+          const uniq = new Set(words);
+          if (uniq.size <= 2) return true;
+        }
+        return false;
+      }
+
+      // Local phonetic + fuzzy proper-noun repair (for Moonshine / Whisper Tiny / Browser Speech)
+      const STOPWORDS = new Set([
+        'the','and','that','with','have','this','from','they','what','when','where','there','their',
+        'would','could','should','about','think','right','going','know','just','like','your','been',
+        'were','will','into','over','some','them','than','then','only','come','made','find','here',
+        'many','well','back','down','good','make','time','very','look','also','after','first','work',
+        'even','want','because','these','give','most','never','still','before','through','around'
+      ]);
+
+      function phoneticKey(raw) {
+        let s = (raw || '').toLowerCase().replace(/[^a-z]/g, '');
+        if (!s) return '';
+        s = s
+          .replace(/^kn/, 'n')
+          .replace(/^wr/, 'r')
+          .replace(/^wh/, 'w')
+          .replace(/ph/g, 'f')
+          .replace(/ck/g, 'k')
+          .replace(/sh|ch|tch/g, 'x')
+          .replace(/th/g, 't')
+          .replace(/qu/g, 'kw')
+          .replace(/dg/g, 'j')
+          .replace(/gh/g, '')
+          .replace(/c(?=[eiy])/g, 's')
+          .replace(/c/g, 'k')
+          .replace(/g(?=[eiy])/g, 'j')
+          .replace(/z/g, 's')
+          .replace(/v/g, 'f')
+          .replace(/y/g, 'i')
+          .replace(/(.)\1+/g, '$1');
+        // Keep leading character + strip interior vowels to form a tight phonetic skeleton
+        return s[0] + s.slice(1).replace(/[aeiou]/g, '');
+      }
+
+      function levenshtein(a, b) {
+        const m = a.length, n = b.length;
+        const dp = Array.from({ length: m + 1 }, (_, i) => [i]);
+        for (let j = 1; j <= n; j++) dp[0][j] = j;
+        for (let i = 1; i <= m; i++) {
+          for (let j = 1; j <= n; j++) {
+            dp[i][j] = Math.min(
+              dp[i - 1][j] + 1,
+              dp[i][j - 1] + 1,
+              dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+            );
+          }
+        }
+        return dp[m][n];
+      }
+
+      const EDGE_GLUE = new Set(['the','a','an','to','of','in','on','at','for','with','by','from','and','or','but','as','is','are','was','were','be','about']);
+
+      function fuzzyCorrectGlossary(text) {
+        if (!state.glossary.length || !text) return text;
+        let words = text.split(/\s+/);
+        // Sort longest proper nouns first so multi-word names match before fragments
+        const sortedTerms = [...state.glossary]
+          .filter(t => t.length >= 4)
+          .sort((a, b) => b.length - a.length);
+
+        for (const term of sortedTerms) {
+          const termParts = term.split(/[\s-]+/).filter(Boolean);
+          const firstTermW = termParts[0].toLowerCase().replace(/[^a-z0-9]/g, '');
+          const lastTermW = termParts[termParts.length - 1].toLowerCase().replace(/[^a-z0-9]/g, '');
+          const targetAlpha = term.toLowerCase().replace(/[^a-z0-9]/g, '');
+          if (targetAlpha.length < 4) continue;
+          const targetPhon = phoneticKey(term);
+          const spans = [termParts.length];
+          if (termParts.length + 1 <= words.length) spans.push(termParts.length + 1);
+          if (termParts.length > 1) spans.push(termParts.length - 1);
+
+          for (let i = 0; i < words.length; i++) {
+            for (const span of spans) {
+              if (i + span > words.length) continue;
+              const sliceWords = words.slice(i, i + span);
+              const firstCandW = sliceWords[0].toLowerCase().replace(/[^a-z0-9]/g, '');
+              const lastCandW = sliceWords[sliceWords.length - 1].toLowerCase().replace(/[^a-z0-9]/g, '');
+              if (span > 1 && EDGE_GLUE.has(firstCandW) && firstCandW !== firstTermW) continue;
+              if (span > 1 && EDGE_GLUE.has(lastCandW) && lastCandW !== lastTermW) continue;
+
+              const sliceStr = sliceWords.join(' ');
+              const leadPunct = (sliceStr.match(/^["'(\[]+/) || [''])[0];
+              const trailPunct = (sliceStr.match(/[.,!?;:"')\]—]+$/) || [''])[0];
+              const core = sliceStr.slice(leadPunct.length, sliceStr.length - trailPunct.length);
+              const candAlpha = core.toLowerCase().replace(/[^a-z0-9]/g, '');
+              if (!candAlpha || candAlpha === targetAlpha) continue;
+              if (span === 1 && STOPWORDS.has(candAlpha)) continue;
+              if (Math.abs(candAlpha.length - targetAlpha.length) > Math.max(2, Math.floor(targetAlpha.length * 0.35))) continue;
+
+              const charDist = levenshtein(candAlpha, targetAlpha);
+              const candPhon = phoneticKey(core);
+              const phonDist = (targetPhon.length >= 4 && candPhon.length >= 3)
+                ? levenshtein(candPhon, targetPhon)
+                : 99;
+
+              const strictCharOk = candAlpha[0] === targetAlpha[0] && charDist <= (targetAlpha.length >= 8 ? 2 : 1);
+              const phonOk = targetPhon.length >= 4 &&
+                phonDist <= (targetPhon.length >= 6 ? 1 : 0) &&
+                charDist <= Math.ceil(targetAlpha.length * 0.48);
+
+              if (strictCharOk || phonOk) {
+                words.splice(i, span, leadPunct + term + trailPunct);
+                break;
+              }
+            }
+          }
+        }
+        return words.join(' ');
+      }
+
+      function commitCaption(rawText, peakRms = 1, applyFuzzy = false) {
+        if (!rawText) return;
+        let text = rawText.replace(/\r?\n+/g, ' ').replace(/\s+/g, ' ').trim();
+        if (isLikelyHallucination(text, peakRms)) return;
+        if (applyFuzzy) text = fuzzyCorrectGlossary(text);
+        text = deduplicateAgainstPrevious(text);
+        if (!text) return;
+        if (!sessionStartMs) sessionStartMs = Date.now();
+        captions.push({
+          id: Date.now() + Math.random(),
+          text,
+          tsMs: Date.now() - sessionStartMs
+        });
+        setInterim('');
+        renderCaptions();
+      }
+
+      function getRollingContext(maxChars = 260) {
+        const recent = captions.slice(-5).map(c => c.text).join(' ');
+        return recent.length > maxChars ? recent.slice(-maxChars) : recent;
+      }
+
+      // ============================================================
+      // 4. UNIVERSAL 16kHz PCM WAV AUDIO ENGINE (iOS + ANDROID SAFE)
+      // ============================================================
+      function downsampleTo16k(float32, inputRate) {
+        if (inputRate === 16000) return float32;
+        const ratio = inputRate / 16000;
+        const newLen = Math.round(float32.length / ratio);
+        const out = new Float32Array(newLen);
+        let offsetOut = 0;
+        let offsetIn = 0;
+        while (offsetOut < newLen) {
+          const nextIn = Math.round((offsetOut + 1) * ratio);
+          let sum = 0;
+          let count = 0;
+          for (let i = offsetIn; i < nextIn && i < float32.length; i++) {
+            sum += float32[i];
+            count++;
+          }
+          out[offsetOut] = count ? sum / count : 0;
+          offsetOut++;
+          offsetIn = nextIn;
+        }
+        return out;
+      }
+
+      function floatToInt16(float32) {
+        const pcm = new Int16Array(float32.length);
+        for (let i = 0; i < float32.length; i++) {
+          const s = Math.max(-1, Math.min(1, float32[i]));
+          pcm[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+        }
+        return pcm;
+      }
+
+      function encodeWav16k(int16Samples) {
+        const byteLen = int16Samples.length * 2;
+        const buf = new ArrayBuffer(44 + byteLen);
+        const view = new DataView(buf);
+        const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + byteLen, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); // PCM
+        view.setUint16(22, 1, true); // Mono
+        view.setUint32(24, 16000, true);
+        view.setUint32(28, 32000, true); // ByteRate = 16000 * 1 * 2
+        view.setUint16(32, 2, true); // BlockAlign
+        view.setUint16(34, 16, true); // BitsPerSample
+        writeStr(36, 'data');
+        view.setUint32(40, byteLen, true);
+        new Int16Array(buf, 44).set(int16Samples);
+        return buf;
+      }
+
+      function arrayBufferToBase64(buffer) {
+        const bytes = new Uint8Array(buffer);
+        let binary = '';
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return btoa(binary);
+      }
+
+      function concatInt16(chunks) {
+        let total = 0;
+        for (const c of chunks) total += c.length;
+        const out = new Int16Array(total);
+        let offset = 0;
+        for (const c of chunks) {
+          out.set(c, offset);
+          offset += c.length;
+        }
+        return out;
+      }
+
+      function getPaceTimings() {
+        if (state.chunkPace === 'fast') return { minSec: 2.0, maxSec: 3.8, pauseMs: 280 };
+        if (state.chunkPace === 'context') return { minSec: 3.5, maxSec: 6.2, pauseMs: 420 };
+        return { minSec: 2.6, maxSec: 4.8, pauseMs: 340 };
+      }
+
+      // Live audio controller
+      const audioCtrl = {
+        stream: null,
+        ctx: null,
+        source: null,
+        node: null,
+        workletUrl: null,
+        pcmChunks: [],
+        pcmSamples: 0,
+        overlapTail: null,
+        hadSpeech: false,
+        peakRms: 0,
+        silenceMs: 0,
+        ws: null,
+        wsKeepAlive: null,
+        lastSpeaker: null,
+        recognition: null,
+        // Ordered chunk commit queue so concurrent API calls never appear out of order
+        nextSeq: 0,
+        commitSeq: 0,
+        pendingResults: new Map(),
+        inFlight: 0
+      };
+
+      async function acquireWakeLock() {
+        try {
+          if ('wakeLock' in navigator && !wakeLock) {
+            wakeLock = await navigator.wakeLock.request('screen');
+            wakeLock.addEventListener('release', () => { wakeLock = null; });
+          }
+        } catch (_) {}
+      }
+
+      async function releaseWakeLock() {
+        try {
+          if (wakeLock) { await wakeLock.release(); wakeLock = null; }
+        } catch (_) {}
+      }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && isListening) acquireWakeLock();
+      });
+
+      function updateMeter(rms) {
+        const pct = Math.min(100, Math.round(Math.sqrt(rms) * 280));
+        els.meterFill.style.width = pct + '%';
+        els.meterFill.classList.toggle('hot', pct > 82);
+      }
+
+      function processOrderedCommits() {
+        while (audioCtrl.pendingResults.has(audioCtrl.commitSeq)) {
+          const item = audioCtrl.pendingResults.get(audioCtrl.commitSeq);
+          audioCtrl.pendingResults.delete(audioCtrl.commitSeq);
+          audioCtrl.commitSeq++;
+          if (item && item.text) {
+            commitCaption(item.text, item.peakRms, item.fuzzy);
+          }
+        }
+      }
+
+      function flushRestChunk() {
+        if (!audioCtrl.pcmSamples) return;
+        const hadSpeech = audioCtrl.hadSpeech;
+        const peakRms = audioCtrl.peakRms;
+        const raw = concatInt16(audioCtrl.pcmChunks);
+        // Save 0.55s overlap tail for next chunk so boundary words are never cut
+        const overlapSamples = Math.min(raw.length, Math.round(16000 * 0.55));
+        const nextTail = raw.slice(raw.length - overlapSamples);
+
+        let fullPcm = raw;
+        if (audioCtrl.overlapTail && audioCtrl.overlapTail.length) {
+          fullPcm = concatInt16([audioCtrl.overlapTail, raw]);
+        }
+        audioCtrl.overlapTail = hadSpeech ? nextTail : null;
+        audioCtrl.pcmChunks = [];
+        audioCtrl.pcmSamples = 0;
+        audioCtrl.hadSpeech = false;
+        audioCtrl.peakRms = 0;
+        audioCtrl.silenceMs = 0;
+
+        if (!hadSpeech && state.vadThreshold > 0) return;
+
+        const seq = audioCtrl.nextSeq++;
+        audioCtrl.inFlight++;
+        setStatus('busy', state.engine === 'local_onnx'
+          ? 'Local AI transcribing…'
+          : `Transcribing (${audioCtrl.inFlight})…`);
+
+        const useLocalPhonetic = state.engine === 'local_onnx';
+        const job = state.engine === 'local_onnx'
+          ? transcribeLocalOnnx(fullPcm)
+          : transcribeChunkWithEngine(encodeWav16k(fullPcm));
+
+        job
+          .then((text) => {
+            audioCtrl.pendingResults.set(seq, { text, peakRms, fuzzy: useLocalPhonetic });
+            processOrderedCommits();
+          })
+          .catch((err) => {
+            audioCtrl.pendingResults.set(seq, null);
+            processOrderedCommits();
+            handleApiError(err);
+          })
+          .finally(() => {
+            audioCtrl.inFlight = Math.max(0, audioCtrl.inFlight - 1);
+            if (isListening) {
+              setStatus(audioCtrl.inFlight ? 'busy' : 'live',
+                audioCtrl.inFlight ? `Transcribing (${audioCtrl.inFlight})…` : 'Listening to movie…');
+            }
+          });
+      }
+
+      function onPcmFrame(float32, sampleRate) {
+        if (!isListening) return;
+        // Compute RMS
+        let sumSq = 0;
+        for (let i = 0; i < float32.length; i++) sumSq += float32[i] * float32[i];
+        const rms = Math.sqrt(sumSq / float32.length);
+        updateMeter(rms);
+
+        const down = downsampleTo16k(float32, sampleRate);
+        const int16 = floatToInt16(down);
+
+        // Deepgram streams raw Int16 over WebSocket immediately
+        if (state.engine === 'deepgram') {
+          if (audioCtrl.ws && audioCtrl.ws.readyState === WebSocket.OPEN) {
+            audioCtrl.ws.send(int16.buffer);
+          }
+          return;
+        }
+
+        // REST engines accumulate smart phrase-bounded chunks
+        const frameMs = (int16.length / 16000) * 1000;
+        const thresh = Number(state.vadThreshold) || 0;
+        if (rms >= thresh) {
+          audioCtrl.hadSpeech = true;
+          audioCtrl.silenceMs = 0;
+          if (rms > audioCtrl.peakRms) audioCtrl.peakRms = rms;
+        } else {
+          audioCtrl.silenceMs += frameMs;
+        }
+
+        // Only buffer once speech starts (or keep tiny 0.4s preroll so initial consonant isn't clipped)
+        audioCtrl.pcmChunks.push(int16);
+        audioCtrl.pcmSamples += int16.length;
+
+        if (!audioCtrl.hadSpeech && thresh > 0) {
+          // Keep max 0.5s rolling pre-roll during silence
+          const maxPre = 8000;
+          while (audioCtrl.pcmSamples > maxPre && audioCtrl.pcmChunks.length > 1) {
+            const dropped = audioCtrl.pcmChunks.shift();
+            audioCtrl.pcmSamples -= dropped.length;
+          }
+          return;
+        }
+
+        const durSec = audioCtrl.pcmSamples / 16000;
+        const { minSec, maxSec, pauseMs } = getPaceTimings();
+        if (durSec >= maxSec || (durSec >= minSec && audioCtrl.silenceMs >= pauseMs)) {
+          flushRestChunk();
+        }
+      }
+
+      async function startPcmCapture() {
+        const audioConstraints = {
+          echoCancellation: !state.farField,
+          noiseSuppression: !state.farField,
+          autoGainControl: true,
+          channelCount: 1
+        };
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+        audioCtrl.stream = stream;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        if (ctx.state === 'suspended') await ctx.resume();
+        audioCtrl.ctx = ctx;
+
+        const source = ctx.createMediaStreamSource(stream);
+        audioCtrl.source = source;
+
+        // Try AudioWorklet first via inline Blob URL; fallback to ScriptProcessorNode cleanly
+        let workletOk = false;
+        if (ctx.audioWorklet) {
+          try {
+            const code = `
+              class PCMCapture extends AudioWorkletProcessor {
+                constructor() { super(); this._buf = new Float32Array(2048); this._idx = 0; }
+                process(inputs) {
+                  const ch = inputs[0] && inputs[0][0];
+                  if (!ch) return true;
+                  for (let i = 0; i < ch.length; i++) {
+                    this._buf[this._idx++] = ch[i];
+                    if (this._idx >= this._buf.length) {
+                      this.port.postMessage(this._buf.slice(0));
+                      this._idx = 0;
+                    }
+                  }
+                  return true;
+                }
+              }
+              registerProcessor('pcm-capture', PCMCapture);
+            `;
+            const blob = new Blob([code], { type: 'application/javascript' });
+            audioCtrl.workletUrl = URL.createObjectURL(blob);
+            await ctx.audioWorklet.addModule(audioCtrl.workletUrl);
+            const node = new AudioWorkletNode(ctx, 'pcm-capture');
+            node.port.onmessage = (e) => onPcmFrame(e.data, ctx.sampleRate);
+            source.connect(node);
+            // Connect silently to keep audio graph active on iOS Safari
+            const silent = ctx.createGain();
+            silent.gain.value = 0;
+            node.connect(silent);
+            silent.connect(ctx.destination);
+            audioCtrl.node = node;
+            workletOk = true;
+          } catch (_) {
+            workletOk = false;
+          }
+        }
+
+        if (!workletOk) {
+          const proc = ctx.createScriptProcessor(4096, 1, 1);
+          proc.onaudioprocess = (e) => {
+            onPcmFrame(new Float32Array(e.inputBuffer.getChannelData(0)), ctx.sampleRate);
+          };
+          source.connect(proc);
+          const silent = ctx.createGain();
+          silent.gain.value = 0;
+          proc.connect(silent);
+          silent.connect(ctx.destination);
+          audioCtrl.node = proc;
+        }
+      }
+
+      // ============================================================
+      // 5. LOCAL ON-DEVICE ENGINES (ONNX WEB WORKER + CHROME AI)
+      // ============================================================
+      const localEngine = {
+        worker: null,
+        workerUrl: null,
+        loadedModel: null,
+        loadedDevice: null,
+        loadPromise: null,
+        reqId: 1,
+        pending: new Map()
+      };
+
+      function setLocalProgress(pct, label, visible = true) {
+        els.localProgressWrap.hidden = !visible;
+        if (visible) {
+          const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+          els.localProgressFill.style.width = clamped + '%';
+          els.localProgressBar.setAttribute('aria-valuenow', String(clamped));
+          els.localProgressText.textContent = label;
+        }
+      }
+
+      function ensureLocalWorker() {
+        if (localEngine.worker) return localEngine.worker;
+        const workerSrc = `
+          import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3';
+          env.allowLocalModels = false;
+          env.useBrowserCache = true;
+
+          let pipe = null;
+          let activeModel = null;
+          let activeDevice = null;
+
+          self.onmessage = async (e) => {
+            const msg = e.data;
+            if (msg.type === 'load') {
+              try {
+                if (pipe && activeModel === msg.modelId && activeDevice === msg.device) {
+                  self.postMessage({ type: 'loaded', id: msg.id, modelId: msg.modelId, device: msg.device });
+                  return;
+                }
+                if (pipe && typeof pipe.dispose === 'function') {
+                  try { await pipe.dispose(); } catch (_) {}
+                  pipe = null;
+                }
+                const isMoonshine = msg.modelId.toLowerCase().includes('moonshine');
+                const dtype = isMoonshine
+                  ? { encoder_model: 'q8', decoder_model_merged: 'q4' }
+                  : 'q8';
+
+                const opts = {
+                  dtype,
+                  device: msg.device,
+                  progress_callback: (info) => {
+                    self.postMessage({ type: 'progress', info });
+                  }
+                };
+                pipe = await pipeline('automatic-speech-recognition', msg.modelId, opts);
+                activeModel = msg.modelId;
+                activeDevice = msg.device;
+                self.postMessage({ type: 'loaded', id: msg.id, modelId: msg.modelId, device: msg.device });
+              } catch (err) {
+                self.postMessage({ type: 'error', id: msg.id, message: err?.message || String(err) });
+              }
+              return;
+            }
+
+            if (msg.type === 'transcribe') {
+              try {
+                if (!pipe) throw new Error('Local model not loaded yet.');
+                const floatAudio = msg.audio;
+                const callOpts = {};
+                if (activeModel && activeModel.toLowerCase().includes('whisper') && !activeModel.endsWith('.en')) {
+                  if (msg.language && msg.language !== 'auto') callOpts.language = msg.language;
+                  callOpts.task = 'transcribe';
+                }
+                const out = await pipe(floatAudio, callOpts);
+                const text = typeof out === 'string' ? out : (out?.text || '');
+                self.postMessage({ type: 'result', id: msg.id, text });
+              } catch (err) {
+                self.postMessage({ type: 'error', id: msg.id, message: err?.message || String(err) });
+              }
+            }
+          };
+        `;
+        const blob = new Blob([workerSrc], { type: 'application/javascript' });
+        localEngine.workerUrl = URL.createObjectURL(blob);
+        const w = new Worker(localEngine.workerUrl, { type: 'module' });
+        w.onmessage = (e) => {
+          const msg = e.data;
+          if (msg.type === 'progress') {
+            const info = msg.info || {};
+            if (info.status === 'progress' && typeof info.progress === 'number') {
+              const fname = (info.file || '').split('/').pop();
+              const label = `Downloading ${fname || 'model'}… ${Math.round(info.progress)}%`;
+              setLocalProgress(info.progress, label, true);
+              if (isListening) setStatus('busy', label);
+            } else if (info.status === 'initiate') {
+              const fname = (info.file || '').split('/').pop();
+              setLocalProgress(5, `Checking cache: ${fname || 'model'}…`, true);
+            } else if (info.status === 'ready') {
+              setLocalProgress(100, 'Model loaded into memory ✓', true);
+            }
+            return;
+          }
+          const cb = localEngine.pending.get(msg.id);
+          if (!cb) return;
+          localEngine.pending.delete(msg.id);
+          if (msg.type === 'error') cb.reject(new Error(msg.message));
+          else cb.resolve(msg);
+        };
+        w.onerror = (err) => {
+          for (const [, cb] of localEngine.pending) {
+            cb.reject(new Error(err.message || 'Local AI worker failed to initialize.'));
+          }
+          localEngine.pending.clear();
+          localEngine.loadPromise = null;
+        };
+        localEngine.worker = w;
+        return w;
+      }
+
+      async function loadLocalOnnxModel(modelId = state.models.local_onnx, useGpu = state.localWebGpu) {
+        const wantDevice = (useGpu && 'gpu' in navigator) ? 'webgpu' : 'wasm';
+        if (localEngine.loadedModel === modelId && localEngine.loadedDevice === wantDevice && localEngine.worker) {
+          return;
+        }
+        if (localEngine.loadPromise) return localEngine.loadPromise;
+
+        const w = ensureLocalWorker();
+        const id = localEngine.reqId++;
+        setLocalProgress(4, 'Loading local AI engine…', true);
+        els.localStatusText.textContent = `Loading ${modelId.split('/').pop()} (${wantDevice.toUpperCase()})…`;
+
+        localEngine.loadPromise = new Promise((resolve, reject) => {
+          localEngine.pending.set(id, { resolve, reject });
+          w.postMessage({ type: 'load', id, modelId, device: wantDevice });
+        })
+          .then(() => {
+            localEngine.loadedModel = modelId;
+            localEngine.loadedDevice = wantDevice;
+            els.localStatusText.textContent = `Ready offline in memory: ${modelId.split('/').pop()} (${wantDevice.toUpperCase()}) ✓`;
+            setLocalProgress(100, 'Cached & ready offline ✓', true);
+          })
+          .catch((err) => {
+            setLocalProgress(0, '', false);
+            els.localStatusText.textContent = 'Load failed: ' + err.message;
+            throw err;
+          })
+          .finally(() => {
+            localEngine.loadPromise = null;
+          });
+        return localEngine.loadPromise;
+      }
+
+      async function transcribeLocalOnnx(int16Pcm) {
+        await loadLocalOnnxModel(state.models.local_onnx, state.localWebGpu);
+        const f32 = new Float32Array(int16Pcm.length);
+        for (let i = 0; i < int16Pcm.length; i++) f32[i] = int16Pcm[i] / 32768;
+        const w = ensureLocalWorker();
+        const id = localEngine.reqId++;
+        const res = await new Promise((resolve, reject) => {
+          localEngine.pending.set(id, { resolve, reject });
+          w.postMessage({ type: 'transcribe', id, audio: f32, language: state.language }, [f32.buffer]);
+        });
+        return (res.text || '').trim();
+      }
+
+      // Chrome Built-in AI (LanguageModel / Gemini Nano Multimodal Audio)
+      let chromeAiSession = null;
+      async function checkChromeAiAvailability() {
+        if (typeof window.LanguageModel === 'undefined') {
+          return { ok: false, text: 'Not available in this browser (requires Chrome with Built-in AI / Prompt API enabled). Use Local On-Device AI (~30 MB) instead.' };
+        }
+        try {
+          const avail = await window.LanguageModel.availability({
+            expectedInputs: [{ type: 'audio' }, { type: 'text' }]
+          });
+          if (avail === 'available') return { ok: true, text: 'Chrome Built-in Audio LLM is ready on this device (0 MB download) ✓' };
+          if (avail === 'downloadable' || avail === 'downloading') {
+            return { ok: true, text: `Chrome Built-in Audio LLM status: ${avail}. Chrome will prepare it automatically on first use.` };
+          }
+          return { ok: false, text: `Chrome Built-in Audio LLM unavailable (${avail}). Use Local On-Device AI (~30 MB) instead.` };
+        } catch (_) {
+          return { ok: false, text: 'This Chrome build does not support multimodal audio in LanguageModel yet. Use Local On-Device AI (~30 MB) instead.' };
+        }
+      }
+
+      async function transcribeChromeAI(wavBuf) {
+        if (typeof window.LanguageModel === 'undefined') {
+          throw new Error('Chrome Built-in AI (LanguageModel) is not supported in this browser. Switch to Local On-Device AI (~30 MB) or Gemini/Groq.');
+        }
+        if (!chromeAiSession) {
+          chromeAiSession = await window.LanguageModel.create({
+            expectedInputs: [{ type: 'audio' }, { type: 'text' }],
+            initialPrompts: [{
+              role: 'system',
+              content: 'You are a live movie accessibility captioner. Output ONLY verbatim spoken dialogue from the audio clip. No quotes or commentary. Return empty text on silence.'
+            }]
+          });
+        }
+        const ctx = [];
+        if (state.movieTitle) ctx.push(`Movie: ${state.movieTitle}.`);
+        if (state.glossary.length) ctx.push(`Use exact proper noun spellings: ${state.glossary.join(', ')}.`);
+        const prev = getRollingContext(180);
+        if (prev) ctx.push(`Previous line (do not repeat): "${prev}"`);
+        ctx.push('Transcribe spoken dialogue only:');
+
+        const audioBlob = new Blob([wavBuf], { type: 'audio/wav' });
+        const result = await chromeAiSession.prompt([{
+          role: 'user',
+          content: [
+            { type: 'text', value: ctx.join(' ') },
+            { type: 'audio', value: audioBlob }
+          ]
+        }]);
+        return (result || '').trim();
+      }
+
+      // ============================================================
+      // 6. CLOUD TRANSCRIPTION PROVIDERS
+      // ============================================================
+      function buildWhisperPrompt() {
+        const parts = [];
+        if (state.movieTitle) parts.push(`Movie: ${state.movieTitle}.`);
+        if (state.glossary.length) parts.push(state.glossary.join(', ') + '.');
+        if (state.movieNotes) parts.push(state.movieNotes);
+        const tail = getRollingContext(160);
+        if (tail) parts.push(tail);
+        // Whisper prompt works best under ~220 tokens (~750 chars)
+        return parts.join(' ').slice(0, 750);
+      }
+
+      async function transcribeChunkWithEngine(wavBuf) {
+        const eng = state.engine;
+        if (eng === 'chrome_ai') return transcribeChromeAI(wavBuf);
+        const key = (state.keys[eng] || '').trim();
+        if (!key) throw new Error(`Missing API key for ${ENGINES[eng].short}. Open Settings to paste your key.`);
+
+        if (eng === 'gemini') return transcribeGemini(wavBuf, key);
+        if (eng === 'wispr') return transcribeWispr(wavBuf, key);
+        if (eng === 'groq') return transcribeGroq(wavBuf, key);
+        if (eng === 'openai') return transcribeOpenAI(wavBuf, key);
+        throw new Error('Unsupported chunk engine: ' + eng);
+      }
+
+      // --- A. GEMINI MULTIMODAL AUDIO + CONTEXT (OR GEMINI 3.5 TRANSCRIBE) ---
+      async function transcribeGemini(wavBuf, apiKey) {
+        const model = state.models.gemini || 'gemini-3.5-flash-lite';
+        const b64 = arrayBufferToBase64(wavBuf);
+
+        if (model === 'gemini-3.5-transcribe') {
+          const tCfg = { mode: 'smart' };
+          if (state.glossary.length) tCfg.custom_vocabulary = state.glossary.slice(0, 100);
+          if (state.language && state.language !== 'auto') tCfg.language_code = state.language;
+          const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey
+            },
+            body: JSON.stringify({
+              model: 'models/gemini-3.5-transcribe',
+              input: [{ type: 'audio', data: b64, mime_type: 'audio/wav' }],
+              generation_config: { transcription_config: tCfg }
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error?.message || `Gemini HTTP ${res.status}`);
+          return (
+            data.output_text ||
+            data.outputs?.map(o => o.text || '').join(' ') ||
+            data.steps?.[0]?.content?.[0]?.text ||
+            ''
+          ).trim();
+        }
+
+        const contextLines = [
+          'You are a real-time accessibility movie captioner for a deaf/hard-of-hearing viewer.',
+          'Transcribe ONLY the spoken dialogue in this short movie audio clip accurately and verbatim.'
+        ];
+        if (state.movieTitle) contextLines.push(`Movie/Show: "${state.movieTitle}".`);
+        if (state.glossary.length) {
+          contextLines.push(`CRITICAL PROPER NOUNS & SPELLINGS (use these exact spellings whenever heard phonetically): ${state.glossary.join(', ')}.`);
+        }
+        if (state.movieNotes) contextLines.push(`Scene/Accent notes: ${state.movieNotes}`);
+        const prev = getRollingContext(280);
+        if (prev) contextLines.push(`Previous captions for continuity (DO NOT repeat these words): "${prev}"`);
+        if (state.sdhCues) {
+          contextLines.push('Include brief bracketed non-speech sound cues ONLY when prominent and meaningful (e.g. [music swells], [laughter], [door slams], [whispering]).');
+        } else {
+          contextLines.push('Do NOT include sound effect descriptions; output spoken dialogue only.');
+        }
+        if (state.language && state.language !== 'auto') {
+          contextLines.push(`Primary language: ${state.language}.`);
+        }
+        contextLines.push('Rules: Output ONLY the caption text. No speaker names unless unmistakable. No markdown, no quotes, no commentary. If the clip is silence, ambient noise, or background music with no intelligible dialogue (and no prominent sound cue), output an empty string.');
+
+        const genCfg = { temperature: 0.0, maxOutputTokens: 200 };
+
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey
+          },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: contextLines.join('\n') }] },
+            contents: [{
+              role: 'user',
+              parts: [
+                { inline_data: { mime_type: 'audio/wav', data: b64 } },
+                { text: 'Caption this clip.' }
+              ]
+            }],
+            generationConfig: genCfg
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error?.message || `Gemini HTTP ${res.status}`);
+        const text = data.candidates?.[0]?.content?.parts?.map(p => p.text || '').join(' ') || '';
+        return text.trim();
+      }
+
+      // --- B. WISPR FLOW VOICE INTERFACE API (16kHz BASE64 WAV + DICTIONARY_CONTEXT) ---
+      async function transcribeWispr(wavBuf, apiKey) {
+        const b64 = arrayBufferToBase64(wavBuf);
+        const endpoint = state.wisprClientMode
+          ? 'https://platform-api.wisprflow.ai/api/v1/dash/client_api'
+          : 'https://platform-api.wisprflow.ai/api/v1/dash/api';
+
+        const beforeParts = [];
+        if (state.movieTitle) beforeParts.push(`[Movie: ${state.movieTitle}]`);
+        if (state.movieNotes) beforeParts.push(state.movieNotes);
+        const prev = getRollingContext(260);
+        if (prev) beforeParts.push(prev);
+
+        const body = {
+          audio: b64,
+          context: {
+            app: {
+              name: state.movieTitle ? `Movie Captions - ${state.movieTitle}` : 'CineCaption Movie Subtitles',
+              type: 'other'
+            },
+            dictionary_context: state.glossary.slice(0, 100),
+            textbox_contents: {
+              before_text: beforeParts.join(' '),
+              selected_text: '',
+              after_text: ''
+            }
+          }
+        };
+        if (state.language && state.language !== 'auto') {
+          body.language = [state.language];
+        }
+
+        const authHeader = /^Bearer\s+/i.test(apiKey) ? apiKey : `Bearer ${apiKey}`;
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Authorization': authHeader,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || data.detail || data.error || `Wispr HTTP ${res.status}`);
+        return (data.text || '').trim();
+      }
+
+      // --- C. GROQ WHISPER + OPTIONAL LLAMA 3.1 8B PROPER-NOUN POLISH ---
+      async function transcribeGroq(wavBuf, apiKey) {
+        const form = new FormData();
+        form.append('file', new Blob([wavBuf], { type: 'audio/wav' }), 'chunk.wav');
+        form.append('model', state.models.groq || 'whisper-large-v3-turbo');
+        form.append('response_format', 'json');
+        form.append('temperature', '0');
+        if (state.language && state.language !== 'auto') form.append('language', state.language);
+        const prompt = buildWhisperPrompt();
+        if (prompt) form.append('prompt', prompt);
+
+        const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${apiKey}` },
+          body: form
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error?.message || `Groq HTTP ${res.status}`);
+        let text = (data.text || '').trim();
+        if (!text) return '';
+
+        // Stage 2: Fast LLM proper-noun repair if enabled and glossary has terms
+        if (state.groqPolish && state.glossary.length > 0 && text.length > 3) {
+          try {
+            const pRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+              method: 'POST',
+              headers: {
+                'Authorization': `Bearer ${apiKey}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                model: 'llama-3.1-8b-instant',
+                temperature: 0,
+                max_tokens: 180,
+                messages: [
+                  {
+                    role: 'system',
+                    content: `Fix ONLY phonetic proper-noun spelling errors in this live movie subtitle using this glossary: [${state.glossary.join(', ')}]${state.movieTitle ? ` (Movie: ${state.movieTitle})` : ''}. Do NOT add words, do NOT rephrase, do NOT explain. Return ONLY the corrected subtitle line.`
+                  },
+                  { role: 'user', content: text }
+                ]
+              })
+            });
+            if (pRes.ok) {
+              const pData = await pRes.json();
+              const fixed = pData.choices?.[0]?.message?.content?.trim();
+              if (fixed && fixed.length < text.length * 1.6 + 20) {
+                text = fixed.replace(/^["']|["']$/g, '');
+              }
+            }
+          } catch (_) {
+            // Keep raw Whisper text if polish pass fails
+          }
+        }
+        return text;
+      }
+
+      // --- D. OPENAI GPT-4O-TRANSCRIBE / WHISPER ---
+      async function transcribeOpenAI(wavBuf, apiKey) {
+        const form = new FormData();
+        form.append('file', new Blob([wavBuf], { type: 'audio/wav' }), 'chunk.wav');
+        form.append('model', state.models.openai || 'gpt-4o-transcribe');
+        form.append('response_format', 'json');
+        if (state.language && state.language !== 'auto') form.append('language', state.language);
+        const prompt = buildWhisperPrompt();
+        if (prompt) form.append('prompt', prompt);
+
+        const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${apiKey}` },
+          body: form
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error?.message || `OpenAI HTTP ${res.status}`);
+        return (data.text || '').trim();
+      }
+
+      // --- E. DEEPGRAM NOVA-3 LIVE WEBSOCKET STREAMING ---
+      async function startDeepgramStream() {
+        const key = (state.keys.deepgram || '').trim();
+        if (!key) throw new Error('Missing Deepgram API key. Open Settings to paste your key.');
+
+        const params = new URLSearchParams({
+          model: state.models.deepgram || 'nova-3',
+          encoding: 'linear16',
+          sample_rate: '16000',
+          channels: '1',
+          smart_format: 'true',
+          punctuate: 'true',
+          interim_results: 'true',
+          utterance_end_ms: '1000',
+          vad_events: 'true'
+        });
+        if (state.language && state.language !== 'auto') {
+          params.set('language', state.language);
+        } else {
+          params.set('language', 'multi');
+        }
+        if (state.deepgramDiarize) params.set('diarize', 'true');
+        // Nova-3 uses repeated keyterm= parameters (no weights!)
+        for (const term of state.glossary.slice(0, 80)) {
+          params.append('keyterm', term);
+        }
+
+        const wsUrl = `wss://api.deepgram.com/v1/listen?${params.toString()}`;
+        await new Promise((resolve, reject) => {
+          const ws = new WebSocket(wsUrl, ['token', key]);
+          audioCtrl.ws = ws;
+          let opened = false;
+
+          ws.onopen = () => {
+            opened = true;
+            audioCtrl.wsKeepAlive = setInterval(() => {
+              if (ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'KeepAlive' }));
+              }
+            }, 8000);
+            resolve();
+          };
+
+          ws.onmessage = (evt) => {
+            try {
+              const msg = JSON.parse(evt.data);
+              const alt = msg.channel?.alternatives?.[0];
+              if (!alt) return;
+              let text = (alt.transcript || '').trim();
+              if (!text) return;
+
+              if (msg.is_final) {
+                if (state.deepgramDiarize && alt.words?.length) {
+                  const spk = alt.words[0].speaker;
+                  if (spk !== undefined && audioCtrl.lastSpeaker !== null && spk !== audioCtrl.lastSpeaker) {
+                    text = '— ' + text;
+                  }
+                  if (spk !== undefined) audioCtrl.lastSpeaker = spk;
+                }
+                commitCaption(text, 1, false);
+              } else {
+                setInterim(text);
+              }
+            } catch (_) {}
+          };
+
+          ws.onerror = () => {
+            if (!opened) reject(new Error('Deepgram WebSocket connection failed. Check API key and network.'));
+            else handleApiError(new Error('Deepgram stream interrupted.'));
+          };
+
+          ws.onclose = (ev) => {
+            clearInterval(audioCtrl.wsKeepAlive);
+            if (!opened) {
+              reject(new Error(`Deepgram closed (${ev.code}). Check API key or language/model settings.`));
+            } else if (isListening) {
+              setStatus('error', 'Stream closed — tap Start to reconnect');
+              stopListening();
+            }
+          };
+        });
+      }
+
+      // --- F. BROWSER BUILT-IN SPEECH RECOGNITION (ZERO-KEY FALLBACK) ---
+      function startBrowserSpeech() {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SR) {
+          throw new Error('Built-in Browser Speech is not supported in this browser. Select Gemini, Wispr Flow, Groq, or Deepgram in Settings.');
+        }
+        const rec = new SR();
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.lang = state.language === 'auto' ? 'en-US' : state.language;
+        if (state.browserLocal && 'processLocally' in rec) {
+          try { rec.processLocally = true; } catch (_) {}
+        }
+
+        rec.onresult = (e) => {
+          let interim = '';
+          for (let i = e.resultIndex; i < e.results.length; i++) {
+            const res = e.results[i];
+            if (res.isFinal) {
+              commitCaption(res[0].transcript, 1, true);
+            } else {
+              interim += res[0].transcript;
+            }
+          }
+          setInterim(interim);
+        };
+        rec.onerror = (e) => {
+          if (e.error === 'no-speech') return;
+          if (e.error === 'not-allowed') {
+            handleApiError(new Error('Microphone permission denied.'));
+            stopListening();
+          }
+        };
+        rec.onend = () => {
+          // Mobile browsers stop SpeechRecognition after pauses; auto-restart seamlessly
+          if (isListening && state.engine === 'browser') {
+            try { rec.start(); } catch (_) {}
+          }
+        };
+        audioCtrl.recognition = rec;
+        rec.start();
+      }
+
+      // ============================================================
+      // 6. START / STOP ORCHESTRATION
+      // ============================================================
+      let errorStreak = 0;
+
+      function handleApiError(err) {
+        errorStreak++;
+        const rawMsg = err?.message || String(err);
+        const isMicPerm = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError' || /permission denied/i.test(rawMsg);
+        if (isMicPerm) {
+          const isLocalFile = location.protocol === 'content:' || location.protocol === 'file:';
+          const micMsg = isLocalFile
+            ? 'Microphone blocked: Android/iOS browsers auto-deny mic access on local file/content:// URLs. Host this HTML file over HTTPS (e.g. tiiny.host, Netlify Drop, or GitHub Pages) to unlock the microphone.'
+            : 'Microphone permission denied. Tap the lock/info icon in your browser address bar, allow Microphone, and try again.';
+          setStatus('error', 'Microphone blocked');
+          addBanner('api-err', micMsg, 'err');
+          return;
+        }
+        setStatus('error', 'Error — check notice');
+        addBanner('api-err', `${ENGINES[state.engine]?.short || 'Engine'} error: ${rawMsg}`, 'err', 'Settings', () => openSettings());
+        if (errorStreak >= 4 && isListening) {
+          stopListening();
+          showToast('Paused after repeated API errors');
+        }
+      }
+
+      async function startListening() {
+        stopDemo();
+        clearBanner('api-err');
+        errorStreak = 0;
+
+        if (!window.isSecureContext && state.engine !== 'browser') {
+          addBanner(
+            'https-warn',
+            'Phone browsers require HTTPS to access the microphone. Host this single HTML file free on Netlify Drop (app.netlify.com/drop) or GitHub Pages to use the mic on your phone.',
+            'warn'
+          );
+        }
+
+        if (!NO_KEY_ENGINES.has(state.engine) && !(state.keys[state.engine] || '').trim()) {
+          showToast(`Add your ${ENGINES[state.engine].short} API key first`);
+          openSettings();
+          return;
+        }
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          addBanner(
+            'no-mic',
+            'Microphone API unavailable in this browser context. Open this page over HTTPS in Safari (iOS) or Chrome (Android).',
+            'err'
+          );
+          return;
+        }
+
+        try {
+          setStatus('busy', 'Starting microphone…');
+          isListening = true;
+          els.btnToggleListen.classList.remove('primary');
+          els.btnToggleListen.classList.add('danger');
+          els.btnToggleListen.setAttribute('aria-pressed', 'true');
+          els.listenLabel.textContent = 'Stop Captioning';
+
+          if (!sessionStartMs) sessionStartMs = Date.now();
+          await acquireWakeLock();
+
+          if (state.engine === 'browser') {
+            startBrowserSpeech();
+            setStatus('live', 'Listening (Browser Speech)…');
+            return;
+          }
+
+          // Capture mic + resume AudioContext IMMEDIATELY inside tap gesture (critical for iOS Safari)
+          await startPcmCapture();
+
+          if (state.engine === 'local_onnx') {
+            setStatus('busy', 'Loading local model into memory…');
+            await loadLocalOnnxModel(state.models.local_onnx, state.localWebGpu);
+          } else if (state.engine === 'deepgram') {
+            setStatus('busy', 'Connecting to Deepgram Nova-3…');
+            await startDeepgramStream();
+          }
+
+          setStatus('live', state.engine === 'local_onnx' ? 'Listening (Local Offline AI)…' : 'Listening to movie…');
+        } catch (err) {
+          isListening = false;
+          stopListening();
+          handleApiError(err);
+        }
+      }
+
+      function stopListening() {
+        const wasLive = isListening;
+        // Flush any remaining buffered speech before tearing down
+        if (wasLive && state.engine !== 'deepgram' && state.engine !== 'browser' && audioCtrl.hadSpeech) {
+          flushRestChunk();
+        }
+        isListening = false;
+        els.btnToggleListen.classList.remove('danger');
+        els.btnToggleListen.classList.add('primary');
+        els.btnToggleListen.setAttribute('aria-pressed', 'false');
+        els.listenLabel.textContent = 'Start Captioning';
+        updateMeter(0);
+        setInterim('');
+
+        if (audioCtrl.recognition) {
+          try { audioCtrl.recognition.onend = null; audioCtrl.recognition.stop(); } catch (_) {}
+          audioCtrl.recognition = null;
+        }
+        if (audioCtrl.ws) {
+          clearInterval(audioCtrl.wsKeepAlive);
+          try {
+            if (audioCtrl.ws.readyState === WebSocket.OPEN) {
+              audioCtrl.ws.send(JSON.stringify({ type: 'CloseStream' }));
+            }
+            audioCtrl.ws.close();
+          } catch (_) {}
+          audioCtrl.ws = null;
+        }
+        if (audioCtrl.node) {
+          try { audioCtrl.node.disconnect(); } catch (_) {}
+          audioCtrl.node = null;
+        }
+        if (audioCtrl.source) {
+          try { audioCtrl.source.disconnect(); } catch (_) {}
+          audioCtrl.source = null;
+        }
+        if (audioCtrl.ctx) {
+          try { audioCtrl.ctx.close(); } catch (_) {}
+          audioCtrl.ctx = null;
+        }
+        if (audioCtrl.workletUrl) {
+          URL.revokeObjectURL(audioCtrl.workletUrl);
+          audioCtrl.workletUrl = null;
+        }
+        if (audioCtrl.stream) {
+          audioCtrl.stream.getTracks().forEach(t => t.stop());
+          audioCtrl.stream = null;
+        }
+        audioCtrl.pcmChunks = [];
+        audioCtrl.pcmSamples = 0;
+        audioCtrl.overlapTail = null;
+        audioCtrl.hadSpeech = false;
+        audioCtrl.lastSpeaker = null;
+        releaseWakeLock();
+
+        if (els.statusDot.dataset.state !== 'error') {
+          setStatus('idle', 'Paused');
+        }
+      }
+
+      // ============================================================
+      // 7. AI AUTO-FILL MOVIE CAST & PROPER NOUNS
+      // ============================================================
+      async function autoFillMovieContext() {
+        const title = els.movieTitleInput.value.trim();
+        if (!title) {
+          showToast('Type a movie or show title first');
+          els.movieTitleInput.focus();
+          return;
+        }
+        // Pick first available LLM key (Gemini -> Groq -> OpenAI)
+        const provider = state.keys.gemini ? 'gemini'
+          : state.keys.groq ? 'groq'
+          : state.keys.openai ? 'openai' : null;
+
+        if (!provider) {
+          showToast('Add a Gemini, Groq, or OpenAI key in Settings to use Auto-Fill (or pick a preset / paste names)');
+          return;
+        }
+
+        const btn = $('btnAutoFill');
+        const orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Loading…';
+
+        const prompt = `For the movie or TV show "${title}", return ONLY valid JSON with no markdown fences: {"terms":["up to 28 most important character names, places, organizations, and unusual proper nouns spoken in dialogue"],"notes":"one concise sentence describing setting, accents, or audio tone for a captioner"}.`;
+
+        try {
+          let raw = '';
+          if (provider === 'gemini') {
+            const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': state.keys.gemini.trim() },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
+              })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+            raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          } else if (provider === 'groq') {
+            const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${state.keys.groq.trim()}` },
+              body: JSON.stringify({
+                model: 'llama-3.3-70b-versatile',
+                temperature: 0.1,
+                response_format: { type: 'json_object' },
+                messages: [{ role: 'user', content: prompt }]
+              })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+            raw = data.choices?.[0]?.message?.content || '';
+          } else if (provider === 'openai') {
+            const res = await fetch('https://api.openai.com/v1/chat/completions', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${state.keys.openai.trim()}` },
+              body: JSON.stringify({
+                model: 'gpt-4o-mini',
+                temperature: 0.1,
+                response_format: { type: 'json_object' },
+                messages: [{ role: 'user', content: prompt }]
+              })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+            raw = data.choices?.[0]?.message?.content || '';
+          }
+
+          const jsonMatch = raw.match(/\{[\s\S]*\}/);
+          const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : raw);
+          if (Array.isArray(parsed.terms) && parsed.terms.length) {
+            els.glossaryInput.value = parsed.terms.join(', ');
+            renderTagPreview();
+          }
+          if (typeof parsed.notes === 'string') {
+            els.movieNotesInput.value = parsed.notes;
+          }
+          showToast(`Loaded ${parsed.terms?.length || 0} proper nouns for ${title}`);
+        } catch (err) {
+          showToast('Auto-Fill failed: ' + (err.message || 'Check API key'));
+        } finally {
+          btn.disabled = false;
+          btn.textContent = orig;
+        }
+      }
+
+      // ============================================================
+      // 8. DIALOG HANDLERS, DEMO MODE & EXPORT
+      // ============================================================
+      function parseGlossary(raw) {
+        const seen = new Set();
+        const list = [];
+        for (const piece of (raw || '').split(/[\n,;]+/)) {
+          const t = piece.trim();
+          if (t && !seen.has(t.toLowerCase())) {
+            seen.add(t.toLowerCase());
+            list.push(t);
+          }
+        }
+        return list.slice(0, 120);
+      }
+
+      function renderTagPreview() {
+        const terms = parseGlossary(els.glossaryInput.value);
+        els.tagCloud.innerHTML = '';
+        for (const t of terms.slice(0, 30)) {
+          const span = document.createElement('span');
+          span.className = 'tag';
+          span.textContent = t;
+          els.tagCloud.appendChild(span);
+        }
+        if (terms.length > 30) {
+          const more = document.createElement('span');
+          more.className = 'tag';
+          more.textContent = `+${terms.length - 30} more`;
+          els.tagCloud.appendChild(more);
+        }
+      }
+
+      function openContext() {
+        els.movieTitleInput.value = state.movieTitle;
+        els.glossaryInput.value = state.glossary.join(', ');
+        els.movieNotesInput.value = state.movieNotes;
+        els.chkSdhCues.checked = state.sdhCues;
+        els.chkHighlightNouns.checked = state.highlightNouns;
+        renderTagPreview();
+        els.dlgContext.showModal();
+      }
+
+      let draftEngine = state.engine;
+      let draftKeys = { ...state.keys };
+
+      function populateEngineFields(eng) {
+        const meta = ENGINES[eng];
+        const noKey = NO_KEY_ENGINES.has(eng);
+        els.engineDesc.textContent = meta.desc;
+        els.apiKeyWrap.hidden = noKey;
+        if (!noKey) {
+          els.apiKeyLabel.textContent = meta.keyLabel;
+          els.apiKeyHelp.textContent = meta.keyHelp;
+          els.apiKeyInput.value = draftKeys[eng] || '';
+          els.apiKeyInput.type = 'password';
+          els.btnToggleKeyVis.textContent = 'Show';
+        }
+        els.modelSelect.innerHTML = '';
+        for (const m of meta.models) {
+          const opt = document.createElement('option');
+          opt.value = m.id;
+          opt.textContent = m.label;
+          els.modelSelect.appendChild(opt);
+        }
+        const savedModel = state.models[eng];
+        els.modelSelect.value = meta.models.some(m => m.id === savedModel) ? savedModel : meta.models[0].id;
+        els.modelWrap.hidden = meta.models.length <= 1;
+        els.localOnnxWrap.hidden = eng !== 'local_onnx';
+        els.chromeAiWrap.hidden = eng !== 'chrome_ai';
+        els.browserLocalWrap.hidden = eng !== 'browser';
+        els.wisprClientModeWrap.hidden = eng !== 'wispr';
+        els.groqPolishWrap.hidden = eng !== 'groq';
+        els.deepgramDiarizeWrap.hidden = eng !== 'deepgram';
+        els.chunkSecWrap.hidden = eng === 'deepgram' || eng === 'browser';
+
+        if (eng === 'chrome_ai') {
+          checkChromeAiAvailability().then(info => {
+            els.chromeAiStatus.textContent = info.text;
+          });
+        }
+      }
+
+      function openSettings() {
+        draftEngine = state.engine;
+        draftKeys = { ...state.keys };
+        els.engineSelect.value = draftEngine;
+        els.chkLocalWebGpu.checked = state.localWebGpu;
+        els.chkBrowserLocal.checked = state.browserLocal;
+        els.chkWisprClientMode.checked = state.wisprClientMode;
+        els.chkGroqPolish.checked = state.groqPolish;
+        els.chkDeepgramDiarize.checked = state.deepgramDiarize;
+        els.langSelect.value = state.language;
+        els.chunkPaceSelect.value = state.chunkPace;
+        els.chkFarField.checked = state.farField;
+        els.vadSensitivity.value = String(state.vadThreshold);
+        setSettingsStatus('', '');
+        populateEngineFields(draftEngine);
+        els.dlgSettings.showModal();
+      }
+
+      function saveSettingsFromDialog() {
+        if (!NO_KEY_ENGINES.has(draftEngine)) {
+          draftKeys[draftEngine] = els.apiKeyInput.value.trim();
+        }
+        state.engine = draftEngine;
+        state.keys = { ...state.keys, ...draftKeys };
+        state.models[draftEngine] = els.modelSelect.value;
+        state.localWebGpu = els.chkLocalWebGpu.checked;
+        state.browserLocal = els.chkBrowserLocal.checked;
+        state.wisprClientMode = els.chkWisprClientMode.checked;
+        state.groqPolish = els.chkGroqPolish.checked;
+        state.deepgramDiarize = els.chkDeepgramDiarize.checked;
+        state.language = els.langSelect.value;
+        state.chunkPace = els.chunkPaceSelect.value;
+        state.farField = els.chkFarField.checked;
+        state.vadThreshold = Number(els.vadSensitivity.value);
+        saveState();
+        syncHeaderSummary();
+      }
+
+      function withTimeout(promise, ms, label) {
+        return new Promise((resolve, reject) => {
+          const t = setTimeout(() => reject(new Error(`${label} timed out after ${Math.round(ms / 1000)}s. Check internet connection or preview sandbox.`)), ms);
+          promise.then(
+            (v) => { clearTimeout(t); resolve(v); },
+            (e) => { clearTimeout(t); reject(e); }
+          );
+        });
+      }
+
+      async function testEngineConnection() {
+        saveSettingsFromDialog();
+        const eng = state.engine;
+        const label = ENGINES[eng]?.short || eng;
+        if (eng === 'browser') {
+          const ok = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+          setSettingsStatus(ok ? 'ok' : 'err', ok
+            ? '✓ Browser Speech Recognition is available on this device.'
+            : '✕ Browser Speech Recognition is not supported in this browser.');
+          return;
+        }
+        if (eng === 'chrome_ai') {
+          setSettingsStatus('busy', 'Checking Chrome Built-in Audio AI…');
+          const info = await checkChromeAiAvailability();
+          els.chromeAiStatus.textContent = info.text;
+          setSettingsStatus(info.ok ? 'ok' : 'err', (info.ok ? '✓ ' : '✕ ') + info.text);
+          return;
+        }
+        const btn = $('btnTestEngine');
+        btn.disabled = true;
+        btn.textContent = 'Testing…';
+        setSettingsStatus('busy', eng === 'local_onnx'
+          ? `Loading ${state.models.local_onnx.split('/').pop()} into memory (first download ~30–65 MB)…`
+          : `Testing ${label} (${state.models[eng] || ''})…`);
+        const t0 = performance.now();
+        try {
+          if (eng === 'local_onnx') {
+            await loadLocalOnnxModel(state.models.local_onnx, state.localWebGpu);
+            const sec = ((performance.now() - t0) / 1000).toFixed(1);
+            setSettingsStatus('ok', `✓ Local model loaded & cached offline in ${sec}s! Ready to caption.`);
+          } else if (eng === 'deepgram') {
+            await withTimeout(startDeepgramStream(), 12000, 'Deepgram WebSocket');
+            if (audioCtrl.ws) { audioCtrl.ws.close(); audioCtrl.ws = null; }
+            clearInterval(audioCtrl.wsKeepAlive);
+            const ms = Math.round(performance.now() - t0);
+            setSettingsStatus('ok', `✓ Deepgram Nova-3 WebSocket connected in ${ms}ms!`);
+          } else {
+            // Send a tiny 0.4s silent 16kHz WAV to verify API key, model & CORS end-to-end
+            const silent = new Int16Array(6400);
+            await withTimeout(transcribeChunkWithEngine(encodeWav16k(silent)), 15000, label);
+            const ms = Math.round(performance.now() - t0);
+            setSettingsStatus('ok', `✓ ${label} connected and responded in ${ms}ms! Ready to caption.`);
+          }
+        } catch (err) {
+          let msg = err?.message || String(err);
+          if (/Failed to fetch|NetworkError|Load failed/i.test(msg)) {
+            msg += ' (If you are inside an in-app preview viewer, outbound API requests may be blocked by sandbox CSP — open this HTML file in Chrome or Safari over HTTPS.)';
+          }
+          setSettingsStatus('err', `✕ ${label} failed: ${msg}`);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Test Connection';
+        }
+      }
+
+      // Live Demo Simulation (so user/friend can preview theater UI immediately!)
+      const DEMO_LINES = [
+        '[deep desert wind howling]',
+        'Paul Atreides: "I see a narrow way through across Arrakis."',
+        'Chani: "The Fremen of Sietch Tabr will not follow a prophecy written by the Bene Gesserit."',
+        '[low resonant drums build]',
+        'Stilgar: "He knows our ways as if born to them. Lisan al Gaib!"',
+        'Gurney Halleck: "Feyd-Rautha Harkonnen is moving troops north before nightfall."'
+      ];
+
+      function stopDemo() {
+        if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+      }
+
+      function runDemo() {
+        if (isListening) stopListening();
+        stopDemo();
+        if (!state.glossary.length) {
+          const dune = MOVIE_PRESETS[0];
+          state.movieTitle = dune.title;
+          state.glossary = [...dune.terms];
+          state.movieNotes = dune.notes;
+          saveState();
+          syncHeaderSummary();
+        }
+        captions = [];
+        sessionStartMs = Date.now();
+        let idx = 0;
+        setStatus('live', 'Demo preview playing…');
+        const step = () => {
+          if (idx >= DEMO_LINES.length) {
+            stopDemo();
+            setStatus('idle', 'Demo finished — tap Start Listening');
+            return;
+          }
+          const line = DEMO_LINES[idx++];
+          setInterim(line.slice(0, Math.max(12, Math.floor(line.length * 0.55))) + '…');
+          setTimeout(() => commitCaption(line, 1, false), 550);
+        };
+        step();
+        demoTimer = setInterval(step, 2400);
+      }
+
+      function formatSrtTime(ms) {
+        const clamped = Math.max(0, Math.floor(ms));
+        const h = Math.floor(clamped / 3600000);
+        const m = Math.floor((clamped % 3600000) / 60000);
+        const s = Math.floor((clamped % 60000) / 1000);
+        const f = clamped % 1000;
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(f).padStart(3, '0')}`;
+      }
+
+      function buildSrt() {
+        return captions.map((c, i) => {
+          const endMs = captions[i + 1] ? Math.min(c.tsMs + 5000, captions[i + 1].tsMs - 50) : c.tsMs + 3500;
+          return `${i + 1}\n${formatSrtTime(c.tsMs)} --> ${formatSrtTime(Math.max(c.tsMs + 800, endMs))}\n${c.text}\n`;
+        }).join('\n');
+      }
+
+      // ============================================================
+      // 9. WIRE UP EVENTS & INIT
+      // ============================================================
+      // Build presets
+      for (const preset of MOVIE_PRESETS) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'preset-btn';
+        b.textContent = preset.title;
+        b.addEventListener('click', () => {
+          els.movieTitleInput.value = preset.title;
+          els.glossaryInput.value = preset.terms.join(', ');
+          els.movieNotesInput.value = preset.notes;
+          renderTagPreview();
+          showToast(`Preset loaded: ${preset.title}`);
+        });
+        els.presetBar.appendChild(b);
+      }
+
+      // Header / Dock / Empty buttons
+      $('btnQuickContext').addEventListener('click', openContext);
+      $('btnContextDock').addEventListener('click', openContext);
+      $('btnEmptyContext').addEventListener('click', openContext);
+      $('btnSettings').addEventListener('click', openSettings);
+      $('btnEmptySettings').addEventListener('click', openSettings);
+      $('btnDisplay').addEventListener('click', () => els.dlgDisplay.showModal());
+      $('btnExport').addEventListener('click', () => els.dlgExport.showModal());
+      $('btnRunDemo').addEventListener('click', runDemo);
+      $('btnEmptyStart').addEventListener('click', () => {
+        if (!isListening) startListening();
+      });
+
+      els.btnToggleListen.addEventListener('click', () => {
+        if (isListening) stopListening();
+        else startListening();
+      });
+
+      // Theater Mode (tap captions or Theater button)
+      function setTheaterMode(on) {
+        document.body.classList.toggle('theater-mode', on);
+        els.btnExitTheater.hidden = !on;
+      }
+      $('btnTheater').addEventListener('click', () => setTheaterMode(true));
+      els.btnExitTheater.addEventListener('click', () => setTheaterMode(false));
+
+      let pointerDownY = 0;
+      els.captionScroll.addEventListener('pointerdown', (e) => { pointerDownY = e.clientY; });
+      els.captionScroll.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        if (Math.abs(e.clientY - pointerDownY) > 10) return;
+        if (captions.length > 0 || isListening) {
+          setTheaterMode(!document.body.classList.contains('theater-mode'));
+        }
+      });
+
+      // Smart Auto-Scroll pause when user scrolls up
+      els.captionScroll.addEventListener('scroll', () => {
+        const el = els.captionScroll;
+        const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+        autoScroll = distFromBottom < 48;
+        els.btnJumpLive.hidden = autoScroll || captions.length === 0;
+      }, { passive: true });
+
+      els.btnJumpLive.addEventListener('click', () => {
+        autoScroll = true;
+        els.btnJumpLive.hidden = true;
+        scrollToBottom();
+      });
+
+      // Context Dialog Events
+      els.glossaryInput.addEventListener('input', renderTagPreview);
+      $('btnAutoFill').addEventListener('click', autoFillMovieContext);
+      $('btnClearContext').addEventListener('click', () => {
+        els.movieTitleInput.value = '';
+        els.glossaryInput.value = '';
+        els.movieNotesInput.value = '';
+        renderTagPreview();
+      });
+      $('btnSaveContext').addEventListener('click', () => {
+        state.movieTitle = els.movieTitleInput.value.trim();
+        state.glossary = parseGlossary(els.glossaryInput.value);
+        state.movieNotes = els.movieNotesInput.value.trim();
+        state.sdhCues = els.chkSdhCues.checked;
+        state.highlightNouns = els.chkHighlightNouns.checked;
+        saveState();
+        syncHeaderSummary();
+        renderCaptions();
+        els.dlgContext.close();
+        showToast('Movie context saved');
+      });
+
+      // Settings Dialog Events
+      els.engineSelect.addEventListener('change', () => {
+        if (!NO_KEY_ENGINES.has(draftEngine)) {
+          draftKeys[draftEngine] = els.apiKeyInput.value.trim();
+        }
+        draftEngine = els.engineSelect.value;
+        populateEngineFields(draftEngine);
+      });
+      els.btnPreloadLocal.addEventListener('click', async () => {
+        saveSettingsFromDialog();
+        els.btnPreloadLocal.disabled = true;
+        try {
+          await loadLocalOnnxModel(state.models.local_onnx, state.localWebGpu);
+          showToast('Local model cached & ready offline!');
+        } catch (err) {
+          showToast('Download failed: ' + (err.message || 'Check Wi-Fi'));
+        } finally {
+          els.btnPreloadLocal.disabled = false;
+        }
+      });
+      els.btnClearLocalCache.addEventListener('click', async () => {
+        try {
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            for (const k of keys) {
+              if (/transformers/i.test(k)) await caches.delete(k);
+            }
+          }
+          localEngine.loadedModel = null;
+          setLocalProgress(0, '', false);
+          els.localStatusText.textContent = 'Cleared cached local models from phone storage.';
+          showToast('Local model cache cleared');
+        } catch (err) {
+          showToast('Could not clear cache: ' + err.message);
+        }
+      });
+      els.btnToggleKeyVis.addEventListener('click', () => {
+        const show = els.apiKeyInput.type === 'password';
+        els.apiKeyInput.type = show ? 'text' : 'password';
+        els.btnToggleKeyVis.textContent = show ? 'Hide' : 'Show';
+      });
+      $('btnTestEngine').addEventListener('click', testEngineConnection);
+      $('btnSaveSettings').addEventListener('click', () => {
+        saveSettingsFromDialog();
+        els.dlgSettings.close();
+        showToast('Settings saved');
+      });
+
+      // Display Dialog Events
+      els.themeGrid.addEventListener('click', (e) => {
+        const card = e.target.closest('.theme-card');
+        if (!card) return;
+        state.theme = card.dataset.themePick;
+        saveState();
+        applyDisplayPrefs();
+      });
+      els.fontSizeRange.addEventListener('input', () => {
+        state.fontSize = Number(els.fontSizeRange.value);
+        saveState();
+        applyDisplayPrefs();
+      });
+      els.dimmerRange.addEventListener('input', () => {
+        state.dimmer = Number(els.dimmerRange.value);
+        saveState();
+        applyDisplayPrefs();
+      });
+      els.chkTimestamps.addEventListener('change', () => {
+        state.showTimestamps = els.chkTimestamps.checked;
+        saveState();
+        applyDisplayPrefs();
+      });
+      els.chkDimOlder.addEventListener('change', () => {
+        state.dimOlder = els.chkDimOlder.checked;
+        saveState();
+        applyDisplayPrefs();
+      });
+
+      // Export & Share Events
+      $('btnCopyShareLink').addEventListener('click', async () => {
+        const payload = {
+          engine: state.engine,
+          movieTitle: state.movieTitle,
+          glossary: state.glossary,
+          movieNotes: state.movieNotes,
+          theme: state.theme,
+          fontSize: state.fontSize,
+          sdhCues: state.sdhCues
+        };
+        if (els.chkShareKey.checked && !NO_KEY_ENGINES.has(state.engine) && state.keys[state.engine]) {
+          payload.key = state.keys[state.engine];
+        }
+        const b64 = encodeSharePayload(payload);
+        const base = location.href.split('#')[0];
+        const shareUrl = `${base}#s=${b64}`;
+        try {
+          await navigator.clipboard.writeText(shareUrl);
+          showToast(els.chkShareKey.checked ? 'Copied link (includes API key)' : 'Copied shareable movie setup link');
+        } catch (_) {
+          prompt('Copy this shareable link:', shareUrl);
+        }
+      });
+
+      $('btnCopyTranscript').addEventListener('click', async () => {
+        if (!captions.length) { showToast('No captions to copy yet'); return; }
+        const txt = captions.map(c => `[${formatElapsed(c.tsMs)}] ${c.text}`).join('\n');
+        try {
+          await navigator.clipboard.writeText(txt);
+          showToast('Transcript copied to clipboard');
+        } catch (_) {
+          showToast('Could not access clipboard');
+        }
+      });
+
+      $('btnDownloadSrt').addEventListener('click', () => {
+        if (!captions.length) { showToast('No captions to export yet'); return; }
+        const blob = new Blob([buildSrt()], { type: 'text/plain;charset=utf-8' });
+        const a = document.createElement('a');
+        const safeName = (state.movieTitle || 'movie-captions').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${safeName}.srt`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        showToast('Downloaded .SRT subtitles');
+      });
+
+      $('btnClearCaptions').addEventListener('click', () => {
+        stopDemo();
+        captions = [];
+        sessionStartMs = null;
+        setInterim('');
+        renderCaptions();
+        els.dlgExport.close();
+        showToast('Captions cleared');
+      });
+
+      // Initial render & environment check
+      applyDisplayPrefs();
+      syncHeaderSummary();
+      if (!window.isSecureContext) {
+        addBanner(
+          'https-init',
+          'Opened locally (non-HTTPS). Phone browsers require HTTPS for microphone access — drop this single HTML file onto Netlify Drop (app.netlify.com/drop) or GitHub Pages to share a live HTTPS link with your friend.',
+          'warn'
+        );
+      }
+    })();
+  </script>
+</body>
+</html>
