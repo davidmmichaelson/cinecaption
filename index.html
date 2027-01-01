@@ -2203,10 +2203,18 @@
         const audioConstraints = {
           echoCancellation: !state.farField,
           noiseSuppression: !state.farField,
-          autoGainControl: true,
-          channelCount: 1
+          autoGainControl: true
         };
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
+        } catch (firstErr) {
+          if (firstErr?.name === 'OverconstrainedError' || firstErr?.name === 'ConstraintNotSatisfiedError') {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          } else {
+            throw firstErr;
+          }
+        }
         audioCtrl.stream = stream;
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         const ctx = new AudioCtx();
@@ -2850,15 +2858,25 @@
       // ============================================================
       let errorStreak = 0;
 
-      function handleApiError(err) {
+      async function handleApiError(err) {
         errorStreak++;
         const rawMsg = err?.message || String(err);
         const isMicPerm = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError' || /permission denied/i.test(rawMsg);
         if (isMicPerm) {
           const isLocalFile = location.protocol === 'content:' || location.protocol === 'file:';
-          const micMsg = isLocalFile
-            ? 'Microphone blocked: Android/iOS browsers auto-deny mic access on local file/content:// URLs. Host this HTML file over HTTPS (e.g. tiiny.host, Netlify Drop, or GitHub Pages) to unlock the microphone.'
-            : 'Microphone permission denied. Tap the lock/info icon in your browser address bar, allow Microphone, and try again.';
+          let micMsg;
+          if (isLocalFile) {
+            micMsg = 'Microphone blocked: Phone browsers auto-deny mic access on local file/content:// URLs. Open over HTTPS instead.';
+          } else {
+            let permState = '';
+            try {
+              const p = await navigator.permissions?.query({ name: 'microphone' });
+              permState = p?.state || '';
+            } catch (_) {}
+            micMsg = permState === 'denied'
+              ? 'Microphone is blocked for this site or browser. 1) Tap the shield/lock icon in the address bar → Permissions → Microphone → Allow. 2) Also check Android Settings → Apps → your browser → Permissions → Microphone.'
+              : `Microphone permission denied (${rawMsg}). Check: 1) Shield/lock icon in address bar → Permissions → Microphone, 2) Android Settings → Apps → your browser → Permissions → Microphone, and 3) Quick Settings "Mic access" toggle.`;
+          }
           setStatus('error', 'Microphone blocked');
           addBanner('api-err', micMsg, 'err');
           return;
@@ -2908,16 +2926,17 @@
           els.listenLabel.textContent = 'Stop Captioning';
 
           if (!sessionStartMs) sessionStartMs = Date.now();
-          await acquireWakeLock();
 
           if (state.engine === 'browser') {
             startBrowserSpeech();
+            acquireWakeLock();
             setStatus('live', 'Listening (Browser Speech)…');
             return;
           }
 
-          // Capture mic + resume AudioContext IMMEDIATELY inside tap gesture (critical for iOS Safari)
+          // Capture mic + resume AudioContext IMMEDIATELY inside tap gesture (before WakeLock or network!)
           await startPcmCapture();
+          acquireWakeLock();
 
           if (state.engine === 'local_onnx') {
             setStatus('busy', 'Loading local model into memory…');
